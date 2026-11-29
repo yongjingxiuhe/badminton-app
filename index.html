@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>MatchFlow v11｜バドミントン対戦表＆戦績・レート管理</title>
+<title>MatchFlow v12｜バドミントン対戦表＆戦績・レート管理</title>
 <style>
   :root {
     --bg: #0b132b;
@@ -411,6 +411,65 @@
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   body.hide-ratings .rating-only { display: none !important; }
+
+  /* v12: Calendar in History Tab */
+  .cal-header { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 10px; }
+  .cal-month-title { font-size: 15px; font-weight: 900; color: var(--text); display: flex; align-items: center; gap: 6px; }
+  .cal-nav-btn {
+    background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 5px 10px; font-size: 12px; font-weight: 800; cursor: pointer;
+  }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+  .cal-dow { font-size: 11px; font-weight: 800; color: var(--text-muted); padding: 4px 0; }
+  .cal-dow.sun { color: #fca5a5; }
+  .cal-dow.sat { color: #7dd3fc; }
+  .cal-cell {
+    min-height: 44px; border-radius: 9px; padding: 4px 2px;
+    background: rgba(11, 19, 43, 0.45); border: 1px solid rgba(58, 80, 107, 0.45);
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px;
+    cursor: pointer; user-select: none; position: relative; transition: all 0.15s;
+  }
+  .cal-cell.empty { background: transparent; border-color: transparent; cursor: default; }
+  .cal-cell .cal-day-num { font-size: 12px; font-weight: 700; color: var(--text); line-height: 1.2; }
+  .cal-cell.sun .cal-day-num { color: #fca5a5; }
+  .cal-cell.sat .cal-day-num { color: #7dd3fc; }
+  .cal-cell.is-today { border-color: var(--gold); }
+  .cal-cell.has-saved { background: rgba(34, 197, 94, 0.18); border-color: rgba(34, 197, 94, 0.65); }
+  .cal-cell.has-current-unsaved { border: 1.5px dashed var(--accent); background: rgba(56, 189, 248, 0.12); }
+  .cal-cell.selected { box-shadow: 0 0 0 2px var(--accent); background: rgba(2, 132, 199, 0.32); }
+  .cal-dots { display: flex; align-items: center; justify-content: center; gap: 2px; margin-top: 1px; }
+  .cal-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
+  .cal-dot.cur { background: var(--accent); }
+  .cal-cnt-badge { font-size: 9px; font-weight: 900; color: #86efac; line-height: 1; }
+  .cal-detail-box {
+    margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(58, 80, 107, 0.6);
+  }
+  .cal-detail-title { font-size: 13px; font-weight: 800; color: var(--accent); margin-bottom: 8px; }
+  .cal-players-wrap { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 8px; }
+  .cal-player-chip {
+    font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px;
+    background: rgba(11, 19, 43, 0.65); border: 1px solid var(--border); color: var(--text);
+  }
+  .history-players-line { font-size: 11px; color: #cbd5e1; margin: -4px 0 9px; line-height: 1.5; }
+  .cal-legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: 11px; color: var(--text-muted); margin-top: 8px; }
+  .cal-legend span { display: inline-flex; align-items: center; gap: 4px; }
+
+  /* v12: Long PNG Scrollable Preview */
+  .long-img-scroll-box {
+    max-height: 520px; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    border-radius: 10px; border: 1px solid var(--border); background: #0f172a; padding: 6px;
+  }
+  .long-img-scroll-box img { width: 100%; height: auto; display: block; border-radius: 6px; border: none; box-shadow: none; }
+
+  /* v12: Gemini API Settings */
+  .api-key-row { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: center; }
+  .api-status-box {
+    border-radius: 10px; padding: 9px 11px; margin-top: 8px; font-size: 12px; display: none; line-height: 1.5;
+  }
+  .api-status-box.ok { background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(52, 211, 153, 0.55); color: #d1fae5; }
+  .api-status-box.err { background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.55); color: #fecaca; }
+  .api-status-box.info { background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.55); color: #e0f2fe; }
+
 </style>
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
 </head>
@@ -851,9 +910,40 @@
 
   <!-- TAB 4: HISTORY -->
   <section id="tab-history" class="tab-panel">
+    <!-- Calendar Card -->
+    <div class="card-box">
+      <h2>
+        <span>📅 開催カレンダー</span>
+        <span class="progress-badge" id="calMonthCountBadge">今月 0回</span>
+      </h2>
+      <div class="cal-header">
+        <button class="cal-nav-btn" id="btnCalPrev">◀ 前月</button>
+        <div class="cal-month-title" id="calMonthTitle">2026年 11月</div>
+        <div style="display:flex;gap:5px;">
+          <button class="cal-nav-btn" id="btnCalToday">今月</button>
+          <button class="cal-nav-btn" id="btnCalNext">翌月 ▶</button>
+        </div>
+      </div>
+      <div class="cal-grid" id="calDowRow">
+        <div class="cal-dow sun">日</div>
+        <div class="cal-dow">月</div>
+        <div class="cal-dow">火</div>
+        <div class="cal-dow">水</div>
+        <div class="cal-dow">木</div>
+        <div class="cal-dow">金</div>
+        <div class="cal-dow sat">土</div>
+      </div>
+      <div class="cal-grid" id="calDaysGrid" style="margin-top:4px;"></div>
+      <div class="cal-legend">
+        <span><i class="cal-dot"></i>履歴保存済</span>
+        <span><i class="cal-dot cur"></i>表示中（未保存）</span>
+      </div>
+      <div class="cal-detail-box" id="calDayDetail"></div>
+    </div>
+
     <div class="card-box">
       <h2>現在の開催を履歴に保存</h2>
-      <p class="note">試合終了後に保存すると通算戦績・現在レート・ペア相性に反映されます。</p>
+      <p class="note">試合終了後に保存すると通算戦績・現在レート・ペア相性・カレンダーに反映されます。</p>
       <div class="summary-grid" id="currentSessionInfo"></div>
       <button class="action-btn btn-green" id="btnSaveToHistory">現在の開催を履歴に保存（上書き/追加）</button>
     </div>
@@ -863,12 +953,55 @@
     </div>
   </section>
 
-  <!-- TAB 5: IMAGE & EXPORT & FEE SPLIT -->
+  <!-- TAB 5: IMAGE & EXPORT & FEE SPLIT (v12 reordered) -->
   <section id="tab-export" class="tab-panel">
-    <!-- Fee Split Calculator -->
+    <!-- 1. 対戦表の共有 -->
+    <div class="card-box">
+      <h2>対戦表の共有（画像PNG・テキストコピー）</h2>
+      <label class="toggle-row">
+        <span>画像・テキストにチャレンジ演出を表示する</span>
+        <input type="checkbox" id="chkChallengeEffect" checked>
+      </label>
+      <button class="action-btn btn-gold" id="btnSaveImage">対戦表を画像（PNG）で作成・保存</button>
+      <button class="action-btn btn-secondary" id="btnCopyScheduleText">対戦表をテキストコピー（WeChat/LINE用）</button>
+      <div class="img-preview-wrap" id="imgPreviewWrap">
+        <p class="note" style="margin-bottom:6px;">対戦表プレビュー（長押しでも保存できます）</p>
+        <img id="scheduleImgPreview" alt="対戦表画像">
+      </div>
+      <p class="note" style="margin-top:10px;">共有用テキストプレビュー：</p>
+      <textarea class="export-textarea" id="scheduleTextPreview" style="height:130px;" readonly></textarea>
+    </div>
+
+    <!-- 2. 試合結果レポート画像 -->
+    <div class="card-box">
+      <h2>試合結果レポート画像（参加者共有用）</h2>
+      <p class="note">文字の大きさを維持したまま「縦長1枚まとめ（スクロール閲覧用）」または「セクション別（複数枚）」で出力できます。</p>
+      <div class="form-group" style="margin-bottom:10px;">
+        <label class="field-label">出力レイアウト形式</label>
+        <div class="seg-bar" style="margin-bottom:0;">
+          <button class="seg-btn active" data-reportlayout="single">縦長1枚まとめ</button>
+          <button class="seg-btn" data-reportlayout="multi">セクション別（複数枚）</button>
+        </div>
+      </div>
+      <label class="toggle-row">
+        <span>AI分析ハイライト＆注目試合コメントを含める</span>
+        <input type="checkbox" id="chkReportIncludeAi" checked>
+      </label>
+      <label class="toggle-row">
+        <span>全試合のスコア一覧を含める</span>
+        <input type="checkbox" id="chkReportIncludeMatches">
+      </label>
+      <button class="action-btn btn-emerald" id="btnSaveReportImage">試合結果レポート画像（PNG）を作成</button>
+      <div class="img-preview-wrap" id="reportImgPreviewWrap">
+        <p class="note" id="reportImgSummaryNote" style="margin-bottom:8px;">結果レポート画像プレビュー（長押し・保存ボタンで保存できます）</p>
+        <div id="reportImgList" style="display:flex;flex-direction:column;gap:14px;"></div>
+      </div>
+    </div>
+
+    <!-- 3. 参加費・シャトル代 割り勘計算＆共有 -->
     <div class="card-box" style="border-color: rgba(250, 204, 21, 0.45);">
       <h2>参加費・シャトル代 割り勘計算＆共有</h2>
-      <p class="note">コート代・シャトル代から1人あたりの金額を自動計算し、WeChat/LINE用の清算テキストを作成します。</p>
+      <p class="note">コート代・シャトル代（1ダース価格から使用個数分を按分）から1人あたりの金額を自動計算し、清算テキストを作成します。</p>
       <div class="form-row">
         <div class="form-group">
           <label class="field-label" for="feeCurrency">通貨単位</label>
@@ -900,8 +1033,8 @@
       </div>
       <div class="form-row">
         <div class="form-group">
-          <label class="field-label" for="feeShuttleUnit">シャトル単価（1個あたり）</label>
-          <input type="number" id="feeShuttleUnit" min="0" step="0.5" value="12">
+          <label class="field-label" for="feeShuttleDozen">シャトル価格（1ダース／12個あたり）</label>
+          <input type="number" id="feeShuttleDozen" min="0" step="1" value="144">
         </div>
         <div class="form-group">
           <label class="field-label" for="feeShuttleQty">使用シャトル個数</label>
@@ -927,21 +1060,7 @@
       <textarea class="export-textarea" id="feeTextPreview" style="height:125px;" readonly></textarea>
     </div>
 
-    <div class="card-box">
-      <h2>試合結果レポート画像（参加者共有用）</h2>
-      <p class="note">試合総合結果・ベストペア・AI分析ハイライトは個別ダウンロード可能。試合スコア一覧は分割せず1枚にまとめて出力します。</p>
-      <label class="toggle-row">
-        <span>全試合のスコア一覧（1枚まとめ・注目試合コメント反映）を含める</span>
-        <input type="checkbox" id="chkReportIncludeMatches">
-      </label>
-      <button class="action-btn btn-emerald" id="btnSaveReportImage">試合結果レポート画像（PNG）を作成</button>
-      <div class="img-preview-wrap" id="reportImgPreviewWrap">
-        <p class="note" id="reportImgSummaryNote" style="margin-bottom:8px;">結果レポート画像プレビュー（各画像を長押しでも保存できます）</p>
-        <div id="reportImgList" style="display:flex;flex-direction:column;gap:14px;"></div>
-      </div>
-    </div>
-
-    <!-- 結果発表PPTX自動出力 -->
+    <!-- 4. 結果発表PPTX自動出力 -->
     <div class="card-box" style="border-color: rgba(239, 68, 68, 0.55);">
       <h2>結果発表スライド自動出力（PowerPoint）</h2>
       <p class="note">試合結果から表紙・参加者・各試合・中間発表・最終結果・MVP・特別賞・個人ランキングのPPTXを自動作成します。</p>
@@ -972,49 +1091,70 @@
       <button class="action-btn btn-red" id="btnExportPptx">結果発表PPTXを作成・ダウンロード</button>
     </div>
 
-    <div class="card-box">
-      <h2>対戦表の共有（画像PNG・テキストコピー）</h2>
-      <label class="toggle-row">
-        <span>画像・テキストにチャレンジ演出を表示する</span>
-        <input type="checkbox" id="chkChallengeEffect" checked>
-      </label>
-      <button class="action-btn btn-gold" id="btnSaveImage">対戦表を画像（PNG）で作成・保存</button>
-      <button class="action-btn btn-secondary" id="btnCopyScheduleText">対戦表をテキストコピー（WeChat/LINE用）</button>
-      <div class="img-preview-wrap" id="imgPreviewWrap">
-        <p class="note" style="margin-bottom:6px;">対戦表プレビュー（長押しでも保存できます）</p>
-        <img id="scheduleImgPreview" alt="対戦表画像">
-      </div>
-      <p class="note" style="margin-top:10px;">共有用テキストプレビュー：</p>
-      <textarea class="export-textarea" id="scheduleTextPreview" style="height:130px;" readonly></textarea>
-    </div>
-
-    <div class="card-box">
-      <h2>Gemini分析用データ出力・結果読込</h2>
+    <!-- 5. Gemini分析用データ出力・AI自動分析・結果読込 -->
+    <div class="card-box" style="border-color: rgba(16, 185, 129, 0.5);">
+      <h2>Gemini分析（AI自動分析＆手動データ連携）</h2>
       <div class="seg-bar">
         <button class="seg-btn active" data-exscope="current">今回の試合のみ</button>
         <button class="seg-btn" data-exscope="all">全期間（履歴＋今回）</button>
       </div>
-      <button class="action-btn btn-primary" id="btnCopyGemini">Gemini分析用プロンプト＆データをコピー</button>
-      <button class="action-btn btn-secondary" id="btnDownloadCsv">CSVファイルで保存（Excel対応）</button>
+      <button class="action-btn btn-emerald" id="btnRunGeminiApi">✨ AIで自動分析してレポートへ反映（API連動）</button>
+      <div class="api-status-box" id="geminiRunStatus"></div>
+      <div class="btn-row" style="margin-top:8px;">
+        <button class="action-btn btn-primary btn-small" id="btnCopyGemini" style="flex:1;padding:10px;">📋 プロンプト＆データコピー</button>
+        <button class="action-btn btn-secondary btn-small" id="btnDownloadCsv" style="padding:10px 12px;">📥 CSV保存</button>
+      </div>
       <textarea class="export-textarea" id="exportPreview" readonly></textarea>
 
       <hr class="gemini-divider">
-      <h3 style="margin-top:0;">Gemini分析結果の読込（試合結果レポートへ反映）</h3>
-      <p class="note">Geminiの回答をそのまま貼り付けて読み込むと、試合結果レポートに「AI分析ハイライト」ページと注目試合への直接コメントが反映されます。</p>
+      <h3 style="margin-top:0;">分析結果の確認・手動読込（試合結果レポートへ反映）</h3>
+      <p class="note">API自動分析の結果が自動で入ります。手動でGeminiの回答を貼り付けて読み込むことも可能です。</p>
       <div class="gemini-status-box" id="geminiImportStatus"></div>
-      <textarea class="export-textarea" id="inpGeminiResult" style="height:130px;margin-bottom:8px;" placeholder="Geminiの分析回答（JSONブロックを含む全文、またはJSONのみ）をそのまま貼り付けてください..."></textarea>
+      <textarea class="export-textarea" id="inpGeminiResult" style="height:130px;margin-bottom:8px;" placeholder="Geminiの分析回答（JSONブロックを含む全文、またはJSONのみ）が表示されます／貼り付けできます..."></textarea>
       <div class="btn-row" style="margin-bottom:0;">
         <button class="action-btn btn-emerald btn-small" id="btnImportGemini" style="flex:1;padding:11px 10px;font-size:13px;">📥 分析結果を読み込む</button>
         <button class="action-btn btn-danger btn-small" id="btnClearGemini" style="padding:11px 12px;font-size:12px;">読込クリア</button>
       </div>
     </div>
 
+    <!-- 6. 全データのバックアップ・復元 -->
     <div class="card-box">
       <h2>全データのバックアップ・復元（JSON）</h2>
       <button class="action-btn btn-secondary" id="btnBackupJson">全データをバックアップ保存（JSON）</button>
       <button class="action-btn btn-secondary" id="btnRestoreJson">バックアップから復元（JSON読込）</button>
       <input type="file" id="inpRestoreFile" accept=".json,application/json" style="display:none;">
       <button class="action-btn btn-danger" id="btnResetScores" style="margin-top:14px;">現在のスコアのみリセットする</button>
+    </div>
+
+    <!-- 7. Gemini API設定（最下部） -->
+    <div class="card-box" id="geminiApiConfigCard" style="border-color: rgba(56, 189, 248, 0.45);">
+      <h2>🔑 Gemini API設定（AI自動分析用）</h2>
+      <p class="note">APIキーはこのブラウザのローカル領域にのみ保存され、JSONバックアップには含まれません。他モデルで高負荷・エラー時は自動的に gemini-3.5-flash へフォールバックします。</p>
+      <div class="form-group">
+        <label class="field-label" for="inpGeminiApiKey">Gemini APIキー</label>
+        <div class="api-key-row">
+          <input type="password" id="inpGeminiApiKey" placeholder="AIzaSy..." autocomplete="off">
+          <button type="button" class="action-btn btn-secondary btn-small" id="btnToggleApiKeyVis" style="height:38px;">表示</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="field-label" for="selGeminiModel">使用モデル</label>
+        <select id="selGeminiModel">
+          <option value="gemini-3.5-flash">gemini-3.5-flash（推奨・高速＆安定）</option>
+          <option value="gemini-3.5-pro">gemini-3.5-pro（高精度・詳細分析）</option>
+          <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite（軽量・高速）</option>
+          <option value="custom">カスタムモデル名を指定...</option>
+        </select>
+      </div>
+      <div class="form-group" id="customGeminiModelWrap" style="display:none;">
+        <label class="field-label" for="inpCustomGeminiModel">カスタムモデル名</label>
+        <input type="text" id="inpCustomGeminiModel" placeholder="例: gemini-3.5-flash">
+      </div>
+      <div class="btn-row" style="margin-bottom:0;">
+        <button class="action-btn btn-primary btn-small" id="btnSaveGeminiApi" style="flex:1;padding:10px;">💾 API設定を保存</button>
+        <button class="action-btn btn-teal btn-small" id="btnTestGeminiApi" style="flex:1;padding:10px;">🔌 接続テスト</button>
+      </div>
+      <div class="api-status-box" id="geminiApiTestStatus"></div>
     </div>
   </section>
 </div>
@@ -1102,9 +1242,10 @@ function deepClone(obj) { return JSON.parse(JSON.stringify(obj)); }
 function clampRating(val) { return Math.max(1.0, Math.min(10.0, val)); }
 
 const DEFAULT_PLAYERS = ["選手1", "選手2", "選手3", "選手4", "選手5", "選手6", "選手7", "選手8"];
+const GEMINI_API_STORAGE_KEY = "matchflow_gemini_api_v1";
 const DEFAULT_FEE_CONFIG = {
   currency: "元", roundUnit: 1, courtTotal: 300, other: 0,
-  shuttleUnit: 12, shuttleQty: 12, normalCnt: 8, discountCnt: 0, discountOff: 20
+  shuttleDozenPrice: 144, shuttleQty: 12, normalCnt: 8, discountCnt: 0, discountOff: 20
 };
 
 const DEFAULT_SESSION = {
@@ -1162,6 +1303,8 @@ let appState = {
   hideRatings: false,
   showChallenge: true,
   reportIncludeMatches: false,
+  reportIncludeAi: true,
+  reportLayoutMode: "single",
   collapseCompleted: false
 };
 
@@ -1218,7 +1361,12 @@ function ensureFields(state) {
   if (typeof state.hideRatings !== "boolean") state.hideRatings = false;
   if (typeof state.showChallenge !== "boolean") state.showChallenge = true;
   if (typeof state.reportIncludeMatches !== "boolean") state.reportIncludeMatches = false;
+  if (typeof state.reportIncludeAi !== "boolean") state.reportIncludeAi = true;
+  if (state.reportLayoutMode !== "single" && state.reportLayoutMode !== "multi") state.reportLayoutMode = "single";
   if (typeof state.collapseCompleted !== "boolean") state.collapseCompleted = false;
+  if (state.feeConfig && state.feeConfig.shuttleDozenPrice === undefined) {
+    state.feeConfig.shuttleDozenPrice = Math.round((Number(state.feeConfig.shuttleUnit) || 12) * 12);
+  }
   return state;
 }
 
@@ -2195,6 +2343,9 @@ function renderAll() {
   document.getElementById("headerTitle").textContent = "MatchFlow";
   document.getElementById("chkChallengeEffect").checked = !!appState.showChallenge;
   document.getElementById("chkReportIncludeMatches").checked = !!appState.reportIncludeMatches;
+  document.getElementById("chkReportIncludeAi").checked = !!appState.reportIncludeAi;
+  updateReportLayoutUI();
+  renderGeminiApiConfigUI();
   document.getElementById("chkCollapseCompleted").checked = !!appState.collapseCompleted;
   renderScoreToolbar();
   renderJumpBar();
@@ -3335,11 +3486,12 @@ document.getElementById("btnRerollSchedule").onclick = () => {
 // ==========================================
 function renderFeeCalculator() {
   const fc = appState.feeConfig || deepClone(DEFAULT_FEE_CONFIG);
+  const dozenPrice = fc.shuttleDozenPrice !== undefined ? fc.shuttleDozenPrice : Math.round((Number(fc.shuttleUnit) || 12) * 12);
   document.getElementById("feeCurrency").value = fc.currency || "元";
   document.getElementById("feeRoundUnit").value = String(fc.roundUnit || 1);
   document.getElementById("feeCourtTotal").value = fc.courtTotal ?? 300;
   document.getElementById("feeOther").value = fc.other ?? 0;
-  document.getElementById("feeShuttleUnit").value = fc.shuttleUnit ?? 12;
+  document.getElementById("feeShuttleDozen").value = dozenPrice;
   document.getElementById("feeShuttleQty").value = fc.shuttleQty ?? 12;
   document.getElementById("feeNormalCnt").value = fc.normalCnt ?? cur().config.players.length;
   document.getElementById("feeDiscountCnt").value = fc.discountCnt ?? 0;
@@ -3353,7 +3505,7 @@ function updateFeeCalculation() {
     roundUnit: Math.max(1, Number(document.getElementById("feeRoundUnit").value) || 1),
     courtTotal: Math.max(0, Number(document.getElementById("feeCourtTotal").value) || 0),
     other: Math.max(0, Number(document.getElementById("feeOther").value) || 0),
-    shuttleUnit: Math.max(0, Number(document.getElementById("feeShuttleUnit").value) || 0),
+    shuttleDozenPrice: Math.max(0, Number(document.getElementById("feeShuttleDozen").value) || 0),
     shuttleQty: Math.max(0, Number(document.getElementById("feeShuttleQty").value) || 0),
     normalCnt: Math.max(0, parseInt(document.getElementById("feeNormalCnt").value, 10) || 0),
     discountCnt: Math.max(0, parseInt(document.getElementById("feeDiscountCnt").value, 10) || 0),
@@ -3362,7 +3514,7 @@ function updateFeeCalculation() {
   appState.feeConfig = fc;
   saveState();
 
-  const shuttleTotal = Math.round(fc.shuttleUnit * fc.shuttleQty);
+  const shuttleTotal = Math.round((fc.shuttleDozenPrice / 12) * fc.shuttleQty);
   const grandTotal = fc.courtTotal + shuttleTotal + fc.other;
   const totalPeople = fc.normalCnt + fc.discountCnt;
 
@@ -3387,7 +3539,7 @@ function updateFeeCalculation() {
     `【清算のご案内】${cur().date} ${cur().config.title}`,
     `■ 費用内訳`,
     `・コート代：${fc.courtTotal.toLocaleString()}${u}`,
-    `・シャトル代：${shuttleTotal.toLocaleString()}${u}（${fc.shuttleUnit}${u}×${fc.shuttleQty}個）`,
+    `・シャトル代：${shuttleTotal.toLocaleString()}${u}（${fc.shuttleDozenPrice.toLocaleString()}${u}/ダース × ${fc.shuttleQty}個）`,
     ...(fc.other > 0 ? [`・その他：${fc.other.toLocaleString()}${u}`] : []),
     `▶ 合計：${grandTotal.toLocaleString()}${u}（参加 ${totalPeople}名）`,
     ``,
@@ -3398,7 +3550,7 @@ function updateFeeCalculation() {
   ];
   document.getElementById("feeTextPreview").value = lines.join("\n");
 }
-["feeCurrency","feeRoundUnit","feeCourtTotal","feeOther","feeShuttleUnit","feeShuttleQty","feeNormalCnt","feeDiscountCnt","feeDiscountOff"].forEach(id => {
+["feeCurrency","feeRoundUnit","feeCourtTotal","feeOther","feeShuttleDozen","feeShuttleQty","feeNormalCnt","feeDiscountCnt","feeDiscountOff"].forEach(id => {
   document.getElementById(id).addEventListener("input", updateFeeCalculation);
   document.getElementById(id).addEventListener("change", updateFeeCalculation);
 });
@@ -4112,7 +4264,139 @@ document.querySelectorAll("#playerSortFilter .pill-btn").forEach(b => { b.onclic
 document.querySelectorAll("#pairMinFilter .pill-btn").forEach(b => { b.onclick = () => { document.querySelectorAll("#pairMinFilter .pill-btn").forEach(x => x.classList.remove("active")); b.classList.add("active"); pairMinGames = parseInt(b.dataset.min, 10) || 1; renderStats(); }; });
 document.getElementById("selAffinityPlayer").onchange = (e) => { selectedAffinityPlayer = e.target.value; renderStats(); };
 
+let calViewYear = new Date().getFullYear();
+let calViewMonth = new Date().getMonth(); // 0-11
+let calSelectedDate = todayStr();
+
+function getCalendarSessionMap() {
+  const map = {};
+  const addEntry = (sess, isSaved) => {
+    if (!sess || !sess.date || sess.config?.mode === "number") return;
+    if (!map[sess.date]) map[sess.date] = [];
+    map[sess.date].push({ sess, isSaved, isCurrent: sess.id === cur().id });
+  };
+  appState.history.forEach(h => addEntry(h, true));
+  if (!isCurNumberMode() && !appState.history.some(h => h.id === cur().id)) {
+    addEntry(cur(), false);
+  }
+  return map;
+}
+
+function renderHistoryCalendar() {
+  const titleEl = document.getElementById("calMonthTitle");
+  const gridEl = document.getElementById("calDaysGrid");
+  const badgeEl = document.getElementById("calMonthCountBadge");
+  if (!titleEl || !gridEl) return;
+
+  const sessMap = getCalendarSessionMap();
+  const y = calViewYear, m = calViewMonth;
+  const ymPrefix = `${y}-${String(m + 1).padStart(2, "0")}-`;
+  titleEl.textContent = `${y}年 ${m + 1}月`;
+
+  let monthEventCount = 0;
+  Object.keys(sessMap).forEach(d => {
+    if (d.startsWith(ymPrefix)) monthEventCount += sessMap[d].length;
+  });
+  if (badgeEl) badgeEl.textContent = `今月 ${monthEventCount}回`;
+
+  const firstDow = new Date(y, m, 1).getDay();
+  const daysInMonth = new Date(y, m + 1, 0).getDate();
+  const today = todayStr();
+
+  gridEl.innerHTML = "";
+  for (let i = 0; i < firstDow; i++) {
+    const empty = document.createElement("div");
+    empty.className = "cal-cell empty";
+    gridEl.appendChild(empty);
+  }
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dateStr = `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    const dow = (firstDow + d - 1) % 7;
+    const entries = sessMap[dateStr] || [];
+    const hasSaved = entries.some(e => e.isSaved);
+    const hasUnsavedCur = entries.some(e => !e.isSaved && e.isCurrent);
+
+    const cell = document.createElement("div");
+    cell.className = "cal-cell" +
+      (dow === 0 ? " sun" : (dow === 6 ? " sat" : "")) +
+      (dateStr === today ? " is-today" : "") +
+      (hasSaved ? " has-saved" : (hasUnsavedCur ? " has-current-unsaved" : "")) +
+      (dateStr === calSelectedDate ? " selected" : "");
+
+    let dotsHtml = "";
+    if (entries.length > 0) {
+      dotsHtml = `<div class="cal-dots">${hasSaved ? '<i class="cal-dot"></i>' : ''}${hasUnsavedCur ? '<i class="cal-dot cur"></i>' : ''}${entries.length > 1 ? `<span class="cal-cnt-badge">×${entries.length}</span>` : ''}</div>`;
+    }
+    cell.innerHTML = `<div class="cal-day-num">${d}</div>${dotsHtml}`;
+    cell.onclick = () => {
+      calSelectedDate = dateStr;
+      renderHistoryCalendar();
+    };
+    gridEl.appendChild(cell);
+  }
+  renderCalendarDayDetail(sessMap);
+}
+
+function renderCalendarDayDetail(sessMap) {
+  const box = document.getElementById("calDayDetail");
+  if (!box) return;
+  const entries = sessMap[calSelectedDate] || [];
+  if (entries.length === 0) {
+    box.innerHTML = `<div class="cal-detail-title">${calSelectedDate} の開催記録</div><p class="note" style="margin-bottom:0;">この日の開催記録はありません。ハイライトされた日付をタップすると参加者と詳細を確認できます。</p>`;
+    return;
+  }
+
+  box.innerHTML = `<div class="cal-detail-title">${calSelectedDate} の開催記録（${entries.length}件）</div>`;
+  entries.forEach(({ sess, isSaved, isCurrent }) => {
+    const c = countValidMatches(sess);
+    const mLbl = sess.config.mode === "team" ? "紅白戦" : (sess.config.mode === "rating" ? "実力拮抗" : "ランダム");
+    const players = sess.config.players || [];
+    const statusBadge = isCurrent
+      ? `<span class="win-tag" style="background:var(--accent);color:#0b132b;">表示中${isSaved ? "" : "・未保存"}</span>`
+      : `<span class="win-tag" style="background:var(--green-bg);color:#86efac;border:1px solid var(--green);">保存済</span>`;
+    const card = document.createElement("div");
+    card.className = "history-card" + (isCurrent ? " is-current" : "");
+    card.innerHTML = `
+      <div class="history-top">
+        <div class="history-title">${sess.config.title} ${statusBadge}</div>
+        <div class="history-date">${mLbl}</div>
+      </div>
+      <div class="history-meta">${players.length}名・${(sess.config.courts || []).length}面・${sess.schedule.length}R（入力済 ${c.done}/${c.total}試合）</div>
+      <div style="font-size:11px;font-weight:800;color:var(--accent);">参加メンバー（${players.length}名）：</div>
+      <div class="cal-players-wrap">${players.map(p => `<span class="cal-player-chip">${p}</span>`).join("")}</div>
+      ${!isCurrent ? `<div class="history-actions"><button class="action-btn btn-secondary btn-small" data-calopen="${sess.id}">この開催を開く</button></div>` : ""}`;
+    const openBtn = card.querySelector(`[data-calopen="${sess.id}"]`);
+    if (openBtn) {
+      openBtn.onclick = () => {
+        appState.current = ensureFields({ current: deepClone(sess), history: [] }).current;
+        saveState(); renderAll(); showToast(`${sess.date} の開催を読み込みました`);
+      };
+    }
+    box.appendChild(card);
+  });
+}
+
+document.getElementById("btnCalPrev").onclick = () => {
+  calViewMonth--;
+  if (calViewMonth < 0) { calViewMonth = 11; calViewYear--; }
+  renderHistoryCalendar();
+};
+document.getElementById("btnCalNext").onclick = () => {
+  calViewMonth++;
+  if (calViewMonth > 11) { calViewMonth = 0; calViewYear++; }
+  renderHistoryCalendar();
+};
+document.getElementById("btnCalToday").onclick = () => {
+  const now = new Date();
+  calViewYear = now.getFullYear();
+  calViewMonth = now.getMonth();
+  calSelectedDate = todayStr();
+  renderHistoryCalendar();
+};
+
 function renderHistoryTab() {
+  renderHistoryCalendar();
   const { done, total } = countValidMatches(cur()), isSaved = appState.history.some(h => h.id === cur().id), isNum = isCurNumberMode();
   document.getElementById("currentSessionInfo").innerHTML = `
     <div class="stat-pill"><div class="lbl">現在の開催日 / タイトル</div><div class="val" style="font-size:13px;">${cur().date}<br>${cur().config.title}</div></div>
@@ -4124,10 +4408,12 @@ function renderHistoryTab() {
   appState.history.forEach(h => {
     const c = countValidMatches(h), isCur = h.id === cur().id;
     const mLbl = h.config.mode === "team" ? "紅白戦" : (h.config.mode === "rating" ? "実力拮抗" : "ランダム");
+    const playersTxt = (h.config.players || []).join("・");
     const card = document.createElement("div"); card.className = "history-card" + (isCur ? " is-current" : "");
     card.innerHTML = `
       <div class="history-top"><div class="history-title">${h.config.title}${isCur ? ' <span class="win-tag" style="background:var(--accent);color:#0b132b;">表示中</span>' : ''}</div><div class="history-date">${h.date || ""}</div></div>
       <div class="history-meta">${h.config.players.length}名・${h.config.courts.length}面・${h.schedule.length}R・${mLbl}（入力済 ${c.done}/${c.total}試合）</div>
+      <div class="history-players-line">👥 参加：${playersTxt || "なし"}</div>
       <div class="history-actions"><button class="action-btn btn-secondary btn-small" data-lh="${h.id}">この開催を開く</button><button class="action-btn btn-danger btn-small" data-dh="${h.id}">削除</button></div>`;
     card.querySelector(`[data-lh="${h.id}"]`).onclick = () => {
       if (isCur) { showToast("すでに表示中です"); return; }
@@ -4220,8 +4506,12 @@ function generateResultReportImages() {
   refreshRatingsCache();
   const sess = cur(), { pMap, pairMap, totalValidMatches } = aggregateStats([sess]);
   if (totalValidMatches === 0) throw new Error("スコアが入力された試合がまだありません。");
-  const showRate = !appState.hideRatings, includeMatches = !!appState.reportIncludeMatches, isTeamSess = (sess.config.mode === "team");
-  const analysis = sess.geminiAnalysis || null;
+  const showRate = !appState.hideRatings;
+  const includeMatches = !!appState.reportIncludeMatches;
+  const includeAi = !!appState.reportIncludeAi;
+  const isSingleMode = (appState.reportLayoutMode !== "multi");
+  const isTeamSess = (sess.config.mode === "team");
+  const analysis = (includeAi && sess.geminiAnalysis) ? sess.geminiAnalysis : null;
   const fontBase = '"Hiragino Kaku Gothic ProN", "Noto Sans JP", Meiryo, sans-serif';
   const pList = Object.values(pMap).filter(p => p.games > 0).sort((a, b) => (b.wins / b.games) - (a.wins / a.games) || (b.pf - b.pa) - (a.pf - a.pa));
   const topPairs = Object.values(pairMap).sort((a, b) => (b.wins / b.games) - (a.wins / a.games) || ((b.pf - b.pa) / b.games) - ((a.pf - a.pa) / a.games)).slice(0, 8);
@@ -4240,8 +4530,8 @@ function generateResultReportImages() {
     roundCounts[item.r] = cnt;
   });
 
-  const pages = [];
   const W = 1200, padX = 48, contentW = W - padX * 2;
+  const thH = 56, rowH = 62;
 
   const drawPageHeader = (ctx, pageTitle, pageSub) => {
     ctx.textAlign = "left"; ctx.textBaseline = "middle";
@@ -4263,84 +4553,64 @@ function generateResultReportImages() {
     return y + 52;
   };
 
-  const PLAYERS_FIRST_PAGE = 10, PLAYERS_NEXT_PAGE = 16;
-  const playerChunks = [];
-  if (pList.length <= PLAYERS_FIRST_PAGE) playerChunks.push({ list: pList, offset: 0, isFirst: true });
-  else {
-    playerChunks.push({ list: pList.slice(0, PLAYERS_FIRST_PAGE), offset: 0, isFirst: true });
-    for (let i = PLAYERS_FIRST_PAGE; i < pList.length; i += PLAYERS_NEXT_PAGE) playerChunks.push({ list: pList.slice(i, i + PLAYERS_NEXT_PAGE), offset: i, isFirst: false });
-  }
+  const drawTeamBannerBlock = (ctx, y) => {
+    const ts = aggregateTeamStats(sess);
+    drawRoundedRect(ctx, padX, y, contentW, 180, 16);
+    ctx.fillStyle = "#ffffff"; ctx.fill(); ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 2.5; ctx.stroke();
 
-  playerChunks.forEach((chunk) => {
-    const teamBannerH = (chunk.isFirst && isTeamSess) ? 185 : 0;
-    const awardsH = chunk.isFirst ? 156 : 0;
-    const thH = 56, rowH = 62;
-    const pTableH = thH + chunk.list.length * rowH;
-    const H = 180 + teamBannerH + (teamBannerH ? 24 : 0) + awardsH + (awardsH ? 28 : 0) + 52 + pTableH + 56;
+    const wLbl = ts.winner === "red" ? "🏆 紅組 WIN!" : (ts.winner === "white" ? "🏆 白組 WIN!" : "🤝 DRAW");
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.font = `900 28px ${fontBase}`; ctx.fillStyle = ts.winner === "red" ? "#dc2626" : "#0f172a";
+    ctx.fillText(`紅白戦 チーム結果 【 ${wLbl} 】`, W / 2, y + 36);
 
-    const canvas = document.createElement("canvas"); canvas.width = W; canvas.height = H;
-    const ctx = canvas.getContext("2d"); drawLightBackground(ctx, W, H);
-    drawPageHeader(ctx, `${sess.config.title} 結果レポート`, `${sess.date} ｜ ${getCurMatchPts()}点マッチ ｜ 参加 ${pList.length}名 ｜ 全 ${totalValidMatches}試合`);
+    drawRoundedRect(ctx, padX + 24, y + 66, contentW * 0.41, 96, 12);
+    ctx.fillStyle = "#fef2f2"; ctx.fill(); ctx.strokeStyle = "#dc2626"; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.font = `900 38px ${fontBase}`; ctx.fillStyle = "#dc2626";
+    ctx.fillText(`紅組  ${ts.red.wins}勝`, padX + 24 + contentW * 0.205, y + 102);
+    ctx.font = `700 22px ${fontBase}`; ctx.fillStyle = "#475569";
+    ctx.fillText(`総得点 ${ts.red.pf}（差 ${ts.red.diff >= 0 ? "+" : ""}${ts.red.diff}）`, padX + 24 + contentW * 0.205, y + 140);
 
-    let y = 176;
-    if (chunk.isFirst && isTeamSess) {
-      const ts = aggregateTeamStats(sess);
-      drawRoundedRect(ctx, padX, y, contentW, 180, 16);
-      ctx.fillStyle = "#ffffff"; ctx.fill(); ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.font = `900 32px ${fontBase}`; ctx.fillStyle = "#f59e0b";
+    ctx.fillText("VS", W / 2, y + 114);
 
-      const wLbl = ts.winner === "red" ? "🏆 紅組 WIN!" : (ts.winner === "white" ? "🏆 白組 WIN!" : "🤝 DRAW");
+    const wx = W - padX - 24 - contentW * 0.41;
+    drawRoundedRect(ctx, wx, y + 66, contentW * 0.41, 96, 12);
+    ctx.fillStyle = "#f1f5f9"; ctx.fill(); ctx.strokeStyle = "#475569"; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.font = `900 38px ${fontBase}`; ctx.fillStyle = "#0f172a";
+    ctx.fillText(`白組  ${ts.white.wins}勝`, wx + contentW * 0.205, y + 102);
+    ctx.font = `700 22px ${fontBase}`; ctx.fillStyle = "#475569";
+    ctx.fillText(`総得点 ${ts.white.pf}（差 ${ts.white.diff >= 0 ? "+" : ""}${ts.white.diff}）`, wx + contentW * 0.205, y + 140);
+
+    return y + 208;
+  };
+
+  const drawAwardsBlock = (ctx, y) => {
+    const mvp = pList[0];
+    const bestDiff = [...pList].sort((a, b) => (b.pf - b.pa) - (a.pf - a.pa))[0];
+    const brk = [...pList].sort((a, b) => (cachedRatings.curDelta[b.name] ?? 0) - (cachedRatings.curDelta[a.name] ?? 0))[0];
+    const awards = [
+      { label: "👑 MVP（1位）", col: "#d97706", bg: "#fffbeb", name: mvp.name, sub: `${mvp.wins}勝${mvp.losses}敗 (${Math.round((mvp.wins / mvp.games) * 100)}%)` },
+      { label: "🔥 最大得失点差", col: "#0284c7", bg: "#f0f9ff", name: bestDiff.name, sub: `${(bestDiff.pf - bestDiff.pa) >= 0 ? "+" : ""}${bestDiff.pf - bestDiff.pa}点` }
+    ];
+    if (showRate && brk) {
+      awards.push({ label: "📈 ブレイク賞", col: "#7c3aed", bg: "#f5f3ff", name: brk.name, sub: `${(cachedRatings.curDelta[brk.name] ?? 0) >= 0 ? "+" : ""}${(cachedRatings.curDelta[brk.name] ?? 0).toFixed(2)}` });
+    }
+    const gap = 20, cW = (contentW - gap * (awards.length - 1)) / awards.length;
+    awards.forEach((aw, i) => {
+      const cx = padX + i * (cW + gap);
+      drawRoundedRect(ctx, cx, y, cW, 148, 16);
+      ctx.fillStyle = aw.bg; ctx.fill(); ctx.strokeStyle = aw.col; ctx.lineWidth = 3; ctx.stroke();
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.font = `900 28px ${fontBase}`; ctx.fillStyle = ts.winner === "red" ? "#dc2626" : "#0f172a";
-      ctx.fillText(`紅白戦 チーム結果 【 ${wLbl} 】`, W / 2, y + 36);
+      ctx.font = `900 22px ${fontBase}`; ctx.fillStyle = aw.col; ctx.fillText(aw.label, cx + cW / 2, y + 32);
+      ctx.font = `900 36px ${fontBase}`; ctx.fillStyle = "#0f172a"; ctx.fillText(aw.name, cx + cW / 2, y + 78);
+      ctx.font = `800 24px ${fontBase}`; ctx.fillStyle = "#334155"; ctx.fillText(aw.sub, cx + cW / 2, y + 118);
+    });
+    return y + 176;
+  };
 
-      drawRoundedRect(ctx, padX + 24, y + 66, contentW * 0.41, 96, 12);
-      ctx.fillStyle = "#fef2f2"; ctx.fill(); ctx.strokeStyle = "#dc2626"; ctx.lineWidth = 2.5; ctx.stroke();
-      ctx.font = `900 38px ${fontBase}`; ctx.fillStyle = "#dc2626";
-      ctx.fillText(`紅組  ${ts.red.wins}勝`, padX + 24 + contentW * 0.205, y + 102);
-      ctx.font = `700 22px ${fontBase}`; ctx.fillStyle = "#475569";
-      ctx.fillText(`総得点 ${ts.red.pf}（差 ${ts.red.diff >= 0 ? "+" : ""}${ts.red.diff}）`, padX + 24 + contentW * 0.205, y + 140);
-
-      ctx.font = `900 32px ${fontBase}`; ctx.fillStyle = "#f59e0b";
-      ctx.fillText("VS", W / 2, y + 114);
-
-      const wx = W - padX - 24 - contentW * 0.41;
-      drawRoundedRect(ctx, wx, y + 66, contentW * 0.41, 96, 12);
-      ctx.fillStyle = "#f1f5f9"; ctx.fill(); ctx.strokeStyle = "#475569"; ctx.lineWidth = 2.5; ctx.stroke();
-      ctx.font = `900 38px ${fontBase}`; ctx.fillStyle = "#0f172a";
-      ctx.fillText(`白組  ${ts.white.wins}勝`, wx + contentW * 0.205, y + 102);
-      ctx.font = `700 22px ${fontBase}`; ctx.fillStyle = "#475569";
-      ctx.fillText(`総得点 ${ts.white.pf}（差 ${ts.white.diff >= 0 ? "+" : ""}${ts.white.diff}）`, wx + contentW * 0.205, y + 140);
-
-      y += 208;
-    }
-
-    if (chunk.isFirst) {
-      const mvp = pList[0];
-      const bestDiff = [...pList].sort((a, b) => (b.pf - b.pa) - (a.pf - a.pa))[0];
-      const brk = [...pList].sort((a, b) => (cachedRatings.curDelta[b.name] ?? 0) - (cachedRatings.curDelta[a.name] ?? 0))[0];
-      const awards = [
-        { label: "👑 MVP（1位）", col: "#d97706", bg: "#fffbeb", name: mvp.name, sub: `${mvp.wins}勝${mvp.losses}敗 (${Math.round((mvp.wins / mvp.games) * 100)}%)` },
-        { label: "🔥 最大得失点差", col: "#0284c7", bg: "#f0f9ff", name: bestDiff.name, sub: `${(bestDiff.pf - bestDiff.pa) >= 0 ? "+" : ""}${bestDiff.pf - bestDiff.pa}点` }
-      ];
-      if (showRate && brk) {
-        awards.push({ label: "📈 ブレイク賞", col: "#7c3aed", bg: "#f5f3ff", name: brk.name, sub: `${(cachedRatings.curDelta[brk.name] ?? 0) >= 0 ? "+" : ""}${(cachedRatings.curDelta[brk.name] ?? 0).toFixed(2)}` });
-      }
-      const gap = 20, cW = (contentW - gap * (awards.length - 1)) / awards.length;
-      awards.forEach((aw, i) => {
-        const cx = padX + i * (cW + gap);
-        drawRoundedRect(ctx, cx, y, cW, 148, 16);
-        ctx.fillStyle = aw.bg; ctx.fill(); ctx.strokeStyle = aw.col; ctx.lineWidth = 3; ctx.stroke();
-        ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.font = `900 22px ${fontBase}`; ctx.fillStyle = aw.col; ctx.fillText(aw.label, cx + cW / 2, y + 32);
-        ctx.font = `900 36px ${fontBase}`; ctx.fillStyle = "#0f172a"; ctx.fillText(aw.name, cx + cW / 2, y + 78);
-        ctx.font = `800 24px ${fontBase}`; ctx.fillStyle = "#334155"; ctx.fillText(aw.sub, cx + cW / 2, y + 118);
-      });
-      y += 176;
-    }
-
-    const rankRange = playerChunks.length > 1 ? `（${chunk.offset + 1}位〜${chunk.offset + chunk.list.length}位）` : "";
-    y = drawSecTitle(ctx, y, (showRate ? "個人成績＆当日レート変動" : "個人成績ランキング") + rankRange);
-
+  const drawPlayerTableBlock = (ctx, y, list, rankOffset, titleSuffix = "") => {
+    y = drawSecTitle(ctx, y, (showRate ? "個人成績＆当日レート変動" : "個人成績ランキング") + titleSuffix);
+    const pTableH = thH + list.length * rowH;
     drawRoundedRect(ctx, padX, y, contentW, pTableH, 12);
     ctx.fillStyle = "#ffffff"; ctx.fill(); ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 2; ctx.stroke();
     ctx.fillStyle = "#0f172a"; ctx.fillRect(padX, y, contentW, thH);
@@ -4354,8 +4624,8 @@ function generateResultReportImages() {
       x += pCols[i];
     });
 
-    chunk.list.forEach((p, idx) => {
-      const rank = chunk.offset + idx + 1;
+    list.forEach((p, idx) => {
+      const rank = rankOffset + idx + 1;
       const ry = y + thH + idx * rowH;
       if (idx % 2 === 1) { ctx.fillStyle = "#f1f5f9"; ctx.fillRect(padX + 1, ry, contentW - 2, rowH); }
       ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 1.5;
@@ -4376,20 +4646,12 @@ function generateResultReportImages() {
         cx += pCols[i];
       });
     });
+    return y + pTableH;
+  };
 
-    pages.push({ title: `試合総合結果${rankRange}`, dataUrl: canvas.toDataURL("image/png") });
-  });
-
-  // Best Pairs page
-  {
-    const thH = 56, rowH = 62;
+  const drawBestPairsBlock = (ctx, y) => {
+    y = drawSecTitle(ctx, y, `当日ベストペア（TOP ${topPairs.length}）`);
     const prTableH = thH + topPairs.length * rowH;
-    const H = 180 + 52 + prTableH + 60;
-    const canvas = document.createElement("canvas"); canvas.width = W; canvas.height = H;
-    const ctx = canvas.getContext("2d"); drawLightBackground(ctx, W, H);
-    drawPageHeader(ctx, `${sess.config.title} ベストペア`, `${sess.date} ｜ 当日ペア成績 TOP ${topPairs.length}`);
-
-    let y = drawSecTitle(ctx, 176, `当日ベストペア（TOP ${topPairs.length}）`);
     drawRoundedRect(ctx, padX, y, contentW, prTableH, 12);
     ctx.fillStyle = "#ffffff"; ctx.fill(); ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 2; ctx.stroke();
     ctx.fillStyle = "#0f172a"; ctx.fillRect(padX, y, contentW, thH);
@@ -4415,11 +4677,12 @@ function generateResultReportImages() {
         cx += prCols[i];
       });
     });
-    pages.push({ title: "ベストペア", dataUrl: canvas.toDataURL("image/png") });
-  }
+    return y + prTableH;
+  };
 
-  // Gemini AI Analysis Highlights page
-  if (analysis) {
+  // Pre-measure AI Analysis layout if available
+  const measureAiLayout = () => {
+    if (!analysis) return null;
     const mCanvas = document.createElement("canvas");
     const mCtx = mCanvas.getContext("2d");
     const headline = (analysis.headline || "").trim();
@@ -4446,39 +4709,37 @@ function generateResultReportImages() {
       return { tag: hm.tag || "注目試合", meta, cLines, h: 52 + cLines.length * 32 + 20 };
     });
 
-    let totalH = 180;
-    if (hlBoxH) totalH += hlBoxH + 22;
-    if (sumBoxH) totalH += 52 + sumBoxH + 24;
-    if (ptLayouts.length) totalH += 52 + ptLayouts.reduce((a, b) => a + b.h + 12, 0) + 14;
-    if (mvpBoxH) totalH += 52 + mvpBoxH + 24;
-    if (hmLayouts.length) totalH += 52 + hmLayouts.reduce((a, b) => a + b.h + 12, 0) + 12;
-    totalH += 44;
+    let bodyH = 0;
+    if (hlBoxH) bodyH += hlBoxH + 22;
+    if (sumBoxH) bodyH += 52 + sumBoxH + 24;
+    if (ptLayouts.length) bodyH += 52 + ptLayouts.reduce((a, b) => a + b.h + 12, 0) + 14;
+    if (mvpBoxH) bodyH += 52 + mvpBoxH + 24;
+    if (hmLayouts.length) bodyH += 52 + hmLayouts.reduce((a, b) => a + b.h + 12, 0) + 12;
+    return { hlLines, hlBoxH, sumLines, sumBoxH, ptLayouts, mvpLines, mvpBoxH, hmLayouts, bodyH };
+  };
 
-    const canvas = document.createElement("canvas"); canvas.width = W; canvas.height = totalH;
-    const ctx = canvas.getContext("2d"); drawLightBackground(ctx, W, totalH);
-    drawPageHeader(ctx, `${sess.config.title} AI分析ハイライト`, `${sess.date} ｜ Gemini Analysis Summary`);
-
-    let y = 176;
-    if (hlBoxH) {
-      drawRoundedRect(ctx, padX, y, contentW, hlBoxH, 16);
+  const drawAiBlock = (ctx, y, aiLay) => {
+    if (!aiLay) return y;
+    if (aiLay.hlBoxH) {
+      drawRoundedRect(ctx, padX, y, contentW, aiLay.hlBoxH, 16);
       ctx.fillStyle = "#0f172a"; ctx.fill(); ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 3; ctx.stroke();
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.font = `900 30px ${fontBase}`; ctx.fillStyle = "#facc15";
-      hlLines.forEach((ln, i) => ctx.fillText(ln, W / 2, y + 36 + i * 42 + 12));
-      y += hlBoxH + 22;
+      aiLay.hlLines.forEach((ln, i) => ctx.fillText(ln, W / 2, y + 36 + i * 42 + 12));
+      y += aiLay.hlBoxH + 22;
     }
-    if (sumBoxH) {
-      y = drawSecTitle(ctx, y, "本日の総評", "#0284c7");
-      drawRoundedRect(ctx, padX, y, contentW, sumBoxH, 14);
+    if (aiLay.sumBoxH) {
+      y = drawSecTitle(ctx, y, "AI分析：本日の総評", "#0284c7");
+      drawRoundedRect(ctx, padX, y, contentW, aiLay.sumBoxH, 14);
       ctx.fillStyle = "#ffffff"; ctx.fill(); ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 2; ctx.stroke();
       ctx.textAlign = "left"; ctx.textBaseline = "middle";
       ctx.font = `700 24px ${fontBase}`; ctx.fillStyle = "#1e293b";
-      sumLines.forEach((ln, i) => ctx.fillText(ln, padX + 28, y + 24 + i * 36 + 16));
-      y += sumBoxH + 24;
+      aiLay.sumLines.forEach((ln, i) => ctx.fillText(ln, padX + 28, y + 24 + i * 36 + 16));
+      y += aiLay.sumBoxH + 24;
     }
-    if (ptLayouts.length) {
-      y = drawSecTitle(ctx, y, "分析ポイント", "#0d9488");
-      ptLayouts.forEach((pt, idx) => {
+    if (aiLay.ptLayouts.length) {
+      y = drawSecTitle(ctx, y, "AI分析ポイント", "#0d9488");
+      aiLay.ptLayouts.forEach((pt, idx) => {
         drawRoundedRect(ctx, padX, y, contentW, pt.h, 12);
         ctx.fillStyle = "#ffffff"; ctx.fill(); ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 2; ctx.stroke();
         drawRoundedRect(ctx, padX + 18, y + (pt.h - 38) / 2, 38, 38, 10);
@@ -4494,20 +4755,20 @@ function generateResultReportImages() {
       });
       y += 14;
     }
-    if (mvpBoxH) {
+    if (aiLay.mvpBoxH) {
       y = drawSecTitle(ctx, y, "注目選手・MVPコメント", "#7c3aed");
-      drawRoundedRect(ctx, padX, y, contentW, mvpBoxH, 14);
+      drawRoundedRect(ctx, padX, y, contentW, aiLay.mvpBoxH, 14);
       ctx.fillStyle = "#f5f3ff"; ctx.fill(); ctx.strokeStyle = "#8b5cf6"; ctx.lineWidth = 2.5; ctx.stroke();
       ctx.textAlign = "left"; ctx.textBaseline = "middle";
       ctx.font = `900 20px ${fontBase}`; ctx.fillStyle = "#6d28d9";
       ctx.fillText("👑 PLAYER PICKUP", padX + 28, y + 28);
       ctx.font = `700 23px ${fontBase}`; ctx.fillStyle = "#1e293b";
-      mvpLines.forEach((ln, i) => ctx.fillText(ln, padX + 28, y + 58 + i * 34 + 12));
-      y += mvpBoxH + 24;
+      aiLay.mvpLines.forEach((ln, i) => ctx.fillText(ln, padX + 28, y + 58 + i * 34 + 12));
+      y += aiLay.mvpBoxH + 24;
     }
-    if (hmLayouts.length) {
+    if (aiLay.hmLayouts.length) {
       y = drawSecTitle(ctx, y, "注目試合ピックアップ", "#d97706");
-      hmLayouts.forEach(hm => {
+      aiLay.hmLayouts.forEach(hm => {
         drawRoundedRect(ctx, padX, y, contentW, hm.h, 12);
         ctx.fillStyle = "#fffbeb"; ctx.fill(); ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 2.5; ctx.stroke();
         ctx.textAlign = "left"; ctx.textBaseline = "middle";
@@ -4518,17 +4779,18 @@ function generateResultReportImages() {
         y += hm.h + 12;
       });
     }
-    pages.push({ title: "AI分析ハイライト", dataUrl: canvas.toDataURL("image/png") });
-  }
+    return y;
+  };
 
-  // Match Score Page (Single combined image)
-  if (includeMatches && completedMatches.length) {
+  // Pre-measure Match Score List if included
+  const measureMatchesLayout = () => {
+    if (!includeMatches || !completedMatches.length) return null;
     const gapY = 18, gapX = 20, mW = (contentW - gapX) / 2, baseCardH = 112;
     const mCanvas = document.createElement("canvas");
     const mCtx = mCanvas.getContext("2d"); mCtx.font = `700 18px ${fontBase}`;
 
     const enriched = completedMatches.map(m => {
-      const hl = findHighlightForMatch(analysis, m, roundCounts[m.r]);
+      const hl = analysis ? findHighlightForMatch(analysis, m, roundCounts[m.r]) : null;
       const commentLines = (hl && hl.comment) ? wrapJpTextLines(mCtx, hl.comment, mW - 36, 4) : [];
       const needH = commentLines.length ? (baseCardH + 14 + commentLines.length * 25 + 14) : baseCardH;
       return { ...m, hl, commentLines, needH };
@@ -4538,15 +4800,14 @@ function generateResultReportImages() {
     for (let i = 0; i < enriched.length; i += 2) {
       rowHeights.push(Math.max(enriched[i].needH, enriched[i + 1] ? enriched[i + 1].needH : 0));
     }
-
     const totalBodyH = rowHeights.reduce((a, b) => a + b, 0) + Math.max(0, rowHeights.length - 1) * gapY;
-    const H = 180 + 52 + totalBodyH + 56;
-    const canvas = document.createElement("canvas"); canvas.width = W; canvas.height = H;
-    const ctx = canvas.getContext("2d"); drawLightBackground(ctx, W, H);
-    drawPageHeader(ctx, `${sess.config.title} 試合スコア一覧`, `${sess.date} ｜ 全 ${completedMatches.length}試合（1枚まとめ）`);
+    return { enriched, rowHeights, totalBodyH, gapY, gapX, mW, baseCardH };
+  };
 
-    const yStart = drawSecTitle(ctx, 176, `全試合スコア一覧（全${completedMatches.length}試合）`);
-    let curRowY = yStart;
+  const drawMatchesBlock = (ctx, y, mLay) => {
+    if (!mLay) return y;
+    let curRowY = drawSecTitle(ctx, y, `全試合スコア一覧（全${completedMatches.length}試合）`);
+    const { enriched, rowHeights, gapY, gapX, mW, baseCardH } = mLay;
     for (let rIdx = 0; rIdx < rowHeights.length; rIdx++) {
       const rH = rowHeights[rIdx];
       for (let col = 0; col < 2; col++) {
@@ -4598,8 +4859,98 @@ function generateResultReportImages() {
       }
       curRowY += rH + gapY;
     }
-    pages.push({ title: `試合スコア一覧（全${completedMatches.length}試合）`, dataUrl: canvas.toDataURL("image/png") });
+    return curRowY;
+  };
+
+  const aiLay = measureAiLayout();
+  const mLay = measureMatchesLayout();
+
+  // ===== MODE A: SINGLE LONG VERTICAL PNG =====
+  if (isSingleMode) {
+    let totalH = 176;
+    if (isTeamSess) totalH += 208;
+    totalH += 176; // Awards
+    totalH += 52 + (thH + pList.length * rowH) + 34; // Player Table
+    totalH += 52 + (thH + topPairs.length * rowH) + 34; // Best Pairs Table
+    if (aiLay && aiLay.bodyH > 0) totalH += aiLay.bodyH + 26;
+    if (mLay) totalH += 52 + mLay.totalBodyH + 26;
+    totalH += 44;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = W; canvas.height = totalH;
+    const ctx = canvas.getContext("2d");
+    drawLightBackground(ctx, W, totalH);
+    drawPageHeader(ctx, `${sess.config.title} 結果レポート`, `${sess.date} ｜ ${getCurMatchPts()}点マッチ ｜ 参加 ${pList.length}名 ｜ 全 ${totalValidMatches}試合`);
+
+    let y = 176;
+    if (isTeamSess) y = drawTeamBannerBlock(ctx, y);
+    y = drawAwardsBlock(ctx, y);
+    y = drawPlayerTableBlock(ctx, y, pList, 0) + 34;
+    y = drawBestPairsBlock(ctx, y) + 34;
+    if (aiLay && aiLay.bodyH > 0) y = drawAiBlock(ctx, y, aiLay) + 26;
+    if (mLay) y = drawMatchesBlock(ctx, y, mLay);
+
+    return [{ title: "試合結果レポート（縦長1枚まとめ）", dataUrl: canvas.toDataURL("image/png"), isSingle: true, width: W, height: totalH }];
   }
+
+  // ===== MODE B: MULTI-PAGE PNG =====
+  const pages = [];
+  const PLAYERS_FIRST_PAGE = 10, PLAYERS_NEXT_PAGE = 16;
+  const playerChunks = [];
+  if (pList.length <= PLAYERS_FIRST_PAGE) playerChunks.push({ list: pList, offset: 0, isFirst: true });
+  else {
+    playerChunks.push({ list: pList.slice(0, PLAYERS_FIRST_PAGE), offset: 0, isFirst: true });
+    for (let i = PLAYERS_FIRST_PAGE; i < pList.length; i += PLAYERS_NEXT_PAGE) playerChunks.push({ list: pList.slice(i, i + PLAYERS_NEXT_PAGE), offset: i, isFirst: false });
+  }
+
+  playerChunks.forEach((chunk) => {
+    const teamBannerH = (chunk.isFirst && isTeamSess) ? 208 : 0;
+    const awardsH = chunk.isFirst ? 176 : 0;
+    const pTableH = thH + chunk.list.length * rowH;
+    const H = 176 + teamBannerH + awardsH + 52 + pTableH + 56;
+    const canvas = document.createElement("canvas"); canvas.width = W; canvas.height = H;
+    const ctx = canvas.getContext("2d"); drawLightBackground(ctx, W, H);
+    drawPageHeader(ctx, `${sess.config.title} 結果レポート`, `${sess.date} ｜ ${getCurMatchPts()}点マッチ ｜ 参加 ${pList.length}名 ｜ 全 ${totalValidMatches}試合`);
+
+    let y = 176;
+    if (chunk.isFirst && isTeamSess) y = drawTeamBannerBlock(ctx, y);
+    if (chunk.isFirst) y = drawAwardsBlock(ctx, y);
+    const rankRange = playerChunks.length > 1 ? `（${chunk.offset + 1}位〜${chunk.offset + chunk.list.length}位）` : "";
+    drawPlayerTableBlock(ctx, y, chunk.list, chunk.offset, rankRange);
+    pages.push({ title: `試合総合結果${rankRange}`, dataUrl: canvas.toDataURL("image/png"), isSingle: false });
+  });
+
+  // Best Pairs page
+  {
+    const prTableH = thH + topPairs.length * rowH;
+    const H = 176 + 52 + prTableH + 60;
+    const canvas = document.createElement("canvas"); canvas.width = W; canvas.height = H;
+    const ctx = canvas.getContext("2d"); drawLightBackground(ctx, W, H);
+    drawPageHeader(ctx, `${sess.config.title} ベストペア`, `${sess.date} ｜ 当日ペア成績 TOP ${topPairs.length}`);
+    drawBestPairsBlock(ctx, 176);
+    pages.push({ title: "ベストペア", dataUrl: canvas.toDataURL("image/png"), isSingle: false });
+  }
+
+  // AI Analysis page
+  if (aiLay && aiLay.bodyH > 0) {
+    const totalH = 176 + aiLay.bodyH + 44;
+    const canvas = document.createElement("canvas"); canvas.width = W; canvas.height = totalH;
+    const ctx = canvas.getContext("2d"); drawLightBackground(ctx, W, totalH);
+    drawPageHeader(ctx, `${sess.config.title} AI分析ハイライト`, `${sess.date} ｜ Gemini Analysis Summary`);
+    drawAiBlock(ctx, 176, aiLay);
+    pages.push({ title: "AI分析ハイライト", dataUrl: canvas.toDataURL("image/png"), isSingle: false });
+  }
+
+  // Match Score page
+  if (mLay) {
+    const H = 176 + 52 + mLay.totalBodyH + 56;
+    const canvas = document.createElement("canvas"); canvas.width = W; canvas.height = H;
+    const ctx = canvas.getContext("2d"); drawLightBackground(ctx, W, H);
+    drawPageHeader(ctx, `${sess.config.title} 試合スコア一覧`, `${sess.date} ｜ 全 ${completedMatches.length}試合（1枚まとめ）`);
+    drawMatchesBlock(ctx, 176, mLay);
+    pages.push({ title: `試合スコア一覧（全${completedMatches.length}試合）`, dataUrl: canvas.toDataURL("image/png"), isSingle: false });
+  }
+
   return pages;
 }
 
@@ -4684,15 +5035,55 @@ function generateScheduleImage() {
   return canvas.toDataURL("image/png");
 }
 
+function updateReportLayoutUI() {
+  const mode = appState.reportLayoutMode === "multi" ? "multi" : "single";
+  document.querySelectorAll("[data-reportlayout]").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.reportlayout === mode);
+  });
+}
+document.querySelectorAll("[data-reportlayout]").forEach(btn => {
+  btn.onclick = () => {
+    appState.reportLayoutMode = btn.dataset.reportlayout;
+    saveState();
+    updateReportLayoutUI();
+  };
+});
 document.getElementById("chkReportIncludeMatches").onchange = (e) => { appState.reportIncludeMatches = e.target.checked; saveState(); };
+document.getElementById("chkReportIncludeAi").onchange = (e) => { appState.reportIncludeAi = e.target.checked; saveState(); };
+
 document.getElementById("btnSaveReportImage").onclick = () => {
   try {
     const pages = generateResultReportImages();
     const listEl = document.getElementById("reportImgList");
     const dateTag = cur().date || todayStr();
     listEl.innerHTML = "";
-    document.getElementById("reportImgSummaryNote").textContent = `全 ${pages.length}枚の結果レポート画像を作成しました（長押し・個別ボタンで保存可能）`;
 
+    if (pages.length === 1 && pages[0].isSingle) {
+      const pg = pages[0];
+      document.getElementById("reportImgSummaryNote").textContent = `縦長1枚まとめPNGを作成しました（${pg.width}×${pg.height}px ／ 枠内スクロール確認・長押し保存可）`;
+      const dlBtn = document.createElement("button");
+      dlBtn.className = "action-btn btn-primary";
+      dlBtn.style.marginBottom = "4px";
+      dlBtn.textContent = "📥 縦長レポート画像（PNG）をダウンロード";
+      dlBtn.onclick = () => {
+        const a = document.createElement("a");
+        a.href = pg.dataUrl;
+        a.download = `matchflow_report_${dateTag}_full.png`;
+        a.click();
+        showToast("縦長レポート画像を保存しました！");
+      };
+      listEl.appendChild(dlBtn);
+
+      const scrollWrap = document.createElement("div");
+      scrollWrap.className = "long-img-scroll-box";
+      scrollWrap.innerHTML = `<img src="${pg.dataUrl}" alt="${pg.title}">`;
+      listEl.appendChild(scrollWrap);
+      document.getElementById("reportImgPreviewWrap").style.display = "block";
+      showToast("縦長1枚の結果レポート画像を作成しました！");
+      return;
+    }
+
+    document.getElementById("reportImgSummaryNote").textContent = `全 ${pages.length}枚の結果レポート画像を作成しました（長押し・個別ボタンで保存可能）`;
     if (pages.length > 1) {
       const allBtn = document.createElement("button");
       allBtn.className = "action-btn btn-primary btn-small";
@@ -4857,6 +5248,201 @@ document.getElementById("btnClearGemini").onclick = () => {
   if (confirm("読み込んだGemini分析データをクリアしますか？")) {
     pushUndo("Gemini分析結果クリア"); cur().geminiAnalysis = null; document.getElementById("inpGeminiResult").value = "";
     saveState(); renderGeminiImportStatus(); showToast("分析データをクリアしました");
+  }
+};
+
+// ==========================================
+// GEMINI API CONFIG & AUTO-ANALYSIS (v12.1 - gemini-3.5-flash & fallback)
+// ==========================================
+const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash";
+const GEMINI_PRESET_MODELS = ["gemini-3.5-flash", "gemini-3.5-pro", "gemini-3.5-flash-lite", "custom"];
+
+function loadGeminiApiConfig() {
+  try {
+    const raw = localStorage.getItem(GEMINI_API_STORAGE_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      let model = String(p.model || DEFAULT_GEMINI_MODEL);
+      if (!GEMINI_PRESET_MODELS.includes(model)) model = DEFAULT_GEMINI_MODEL;
+      return {
+        apiKey: String(p.apiKey || "").trim(),
+        model,
+        customModel: String(p.customModel || "").trim()
+      };
+    }
+  } catch (e) {}
+  return { apiKey: "", model: DEFAULT_GEMINI_MODEL, customModel: "" };
+}
+
+function saveGeminiApiConfig(cfg) {
+  try {
+    localStorage.setItem(GEMINI_API_STORAGE_KEY, JSON.stringify({
+      apiKey: String(cfg.apiKey || "").trim(),
+      model: String(cfg.model || DEFAULT_GEMINI_MODEL),
+      customModel: String(cfg.customModel || "").trim()
+    }));
+  } catch (e) {}
+}
+
+function getEffectiveGeminiModel(cfg) {
+  if (cfg.model === "custom") return (cfg.customModel || "").trim() || DEFAULT_GEMINI_MODEL;
+  return cfg.model || DEFAULT_GEMINI_MODEL;
+}
+
+function renderGeminiApiConfigUI() {
+  const cfg = loadGeminiApiConfig();
+  const keyInp = document.getElementById("inpGeminiApiKey");
+  const modSel = document.getElementById("selGeminiModel");
+  const cusInp = document.getElementById("inpCustomGeminiModel");
+  const cusWrap = document.getElementById("customGeminiModelWrap");
+  if (!keyInp || !modSel) return;
+  keyInp.value = cfg.apiKey;
+  modSel.value = GEMINI_PRESET_MODELS.includes(cfg.model) ? cfg.model : DEFAULT_GEMINI_MODEL;
+  if (cusInp) cusInp.value = cfg.customModel;
+  if (cusWrap) cusWrap.style.display = modSel.value === "custom" ? "block" : "none";
+}
+
+function setApiStatusBox(id, type, msg) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (!msg) { el.style.display = "none"; el.textContent = ""; return; }
+  el.className = "api-status-box " + (type || "info");
+  el.style.display = "block";
+  el.textContent = msg;
+}
+
+async function callGeminiApiSingle(apiKey, model, promptText) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: promptText }] }],
+      generationConfig: { temperature: 0.7 }
+    })
+  });
+  let data = null;
+  try { data = await res.json(); } catch (e) {}
+  if (!res.ok) {
+    const errMsg = data?.error?.message || `HTTP ${res.status}`;
+    const err = new Error(errMsg);
+    err.status = res.status;
+    err.retryableFallback = (res.status === 404 || res.status === 429 || res.status === 500 || res.status === 503 || /high demand|overloaded|unavailable|not found/i.test(errMsg));
+    if (res.status === 400 || res.status === 401 || res.status === 403) {
+      err.message = `APIキーまたはリクエストエラー (${res.status}): ${errMsg}`;
+    } else if (res.status === 404) {
+      err.message = `モデル「${model}」が見つかりません (404): ${errMsg}`;
+    } else if (res.status === 429 || res.status === 503) {
+      err.message = `現在APIが高負荷・混雑しています (${res.status}): ${errMsg}`;
+    }
+    throw err;
+  }
+  const parts = data?.candidates?.[0]?.content?.parts || [];
+  const text = parts.map(p => p.text || "").join("\n").trim();
+  if (!text) throw new Error("Geminiから空の応答が返されました。");
+  return text;
+}
+
+async function callGeminiApiWithFallback(apiKey, model, promptText, onFallbackNotify) {
+  try {
+    const text = await callGeminiApiSingle(apiKey, model, promptText);
+    return { text, usedModel: model, fellBack: false };
+  } catch (err) {
+    if (model !== DEFAULT_GEMINI_MODEL && err && err.retryableFallback) {
+      if (typeof onFallbackNotify === "function") onFallbackNotify(model, DEFAULT_GEMINI_MODEL);
+      const text = await callGeminiApiSingle(apiKey, DEFAULT_GEMINI_MODEL, promptText);
+      return { text, usedModel: DEFAULT_GEMINI_MODEL, fellBack: true };
+    }
+    throw err;
+  }
+}
+
+document.getElementById("selGeminiModel").onchange = (e) => {
+  document.getElementById("customGeminiModelWrap").style.display = e.target.value === "custom" ? "block" : "none";
+};
+document.getElementById("btnToggleApiKeyVis").onclick = () => {
+  const inp = document.getElementById("inpGeminiApiKey");
+  const btn = document.getElementById("btnToggleApiKeyVis");
+  if (inp.type === "password") { inp.type = "text"; btn.textContent = "隠す"; }
+  else { inp.type = "password"; btn.textContent = "表示"; }
+};
+document.getElementById("btnSaveGeminiApi").onclick = () => {
+  const cfg = {
+    apiKey: document.getElementById("inpGeminiApiKey").value.trim(),
+    model: document.getElementById("selGeminiModel").value,
+    customModel: document.getElementById("inpCustomGeminiModel").value.trim()
+  };
+  saveGeminiApiConfig(cfg);
+  setApiStatusBox("geminiApiTestStatus", "ok", `設定を保存しました（使用モデル：${getEffectiveGeminiModel(cfg)}）`);
+  showToast("Gemini API設定を保存しました");
+};
+document.getElementById("btnTestGeminiApi").onclick = async () => {
+  const cfg = {
+    apiKey: document.getElementById("inpGeminiApiKey").value.trim(),
+    model: document.getElementById("selGeminiModel").value,
+    customModel: document.getElementById("inpCustomGeminiModel").value.trim()
+  };
+  saveGeminiApiConfig(cfg);
+  if (!cfg.apiKey) {
+    setApiStatusBox("geminiApiTestStatus", "err", "APIキーを入力してください。");
+    return;
+  }
+  const model = getEffectiveGeminiModel(cfg);
+  const btn = document.getElementById("btnTestGeminiApi");
+  btn.disabled = true; btn.textContent = "テスト中...";
+  setApiStatusBox("geminiApiTestStatus", "info", `${model} へ接続テスト中...`);
+  try {
+    const res = await callGeminiApiWithFallback(cfg.apiKey, model, "「OK」とだけ短く返答してください。", (fromM, toM) => {
+      setApiStatusBox("geminiApiTestStatus", "info", `${fromM} が高負荷・エラーのため ${toM} へ自動切替して再試行中...`);
+    });
+    const fbNote = res.fellBack ? `（${model} から自動切替）` : "";
+    setApiStatusBox("geminiApiTestStatus", "ok", `✅ 接続成功（${res.usedModel}${fbNote}）応答: ${res.text.slice(0, 40)}`);
+    showToast("Gemini APIの接続に成功しました！");
+  } catch (err) {
+    setApiStatusBox("geminiApiTestStatus", "err", `❌ 接続失敗: ${err.message}`);
+  } finally {
+    btn.disabled = false; btn.textContent = "🔌 接続テスト";
+  }
+};
+
+document.getElementById("btnRunGeminiApi").onclick = async () => {
+  if (isCurNumberMode()) { alert("番号のみモードではAI分析を実行できません。"); return; }
+  const { done } = countValidMatches(cur());
+  if (done === 0 && exportScope === "current") { alert("スコアが入力された試合がまだありません。"); return; }
+
+  const cfg = loadGeminiApiConfig();
+  if (!cfg.apiKey) {
+    setApiStatusBox("geminiRunStatus", "err", "Gemini APIキーが未設定です。ページ最下部の「🔑 Gemini API設定」でAPIキーを入力・保存してください。");
+    document.getElementById("geminiApiConfigCard").scrollIntoView({ behavior: "smooth", block: "center" });
+    return;
+  }
+
+  const model = getEffectiveGeminiModel(cfg);
+  const btn = document.getElementById("btnRunGeminiApi");
+  btn.disabled = true; btn.textContent = `⏳ ${model} で分析中...`;
+  setApiStatusBox("geminiRunStatus", "info", `試合データを ${model} へ送信して分析しています（10〜20秒ほどかかります）...`);
+
+  try {
+    const promptText = buildGeminiText();
+    const res = await callGeminiApiWithFallback(cfg.apiKey, model, promptText, (fromM, toM) => {
+      btn.textContent = `⏳ ${toM} で再試行中...`;
+      setApiStatusBox("geminiRunStatus", "info", `${fromM} が高負荷・エラーのため ${toM} へ自動切替して再試行しています...`);
+    });
+    document.getElementById("inpGeminiResult").value = res.text;
+    const parsed = parseGeminiAnalysisText(res.text);
+    pushUndo("Gemini API自動分析");
+    cur().geminiAnalysis = parsed;
+    appState.reportIncludeAi = true;
+    document.getElementById("chkReportIncludeAi").checked = true;
+    saveState();
+    renderGeminiImportStatus();
+    const fbNote = res.fellBack ? `（※${model} 高負荷のため ${res.usedModel} へ自動切替）` : `（${res.usedModel}）`;
+    setApiStatusBox("geminiRunStatus", "ok", `✅ 分析完了${fbNote}！「試合結果レポート画像」へ自動反映しました（ポイント${parsed.points.length}件・注目試合${parsed.highlightMatches.length}件）。そのままレポートPNGを作成できます。`);
+    showToast("✨ AI分析完了＆レポートへ自動反映しました！");
+  } catch (err) {
+    setApiStatusBox("geminiRunStatus", "err", `❌ 分析エラー: ${err.message}`);
+  } finally {
+    btn.disabled = false; btn.textContent = "✨ AIで自動分析してレポートへ反映（API連動）";
   }
 };
 
