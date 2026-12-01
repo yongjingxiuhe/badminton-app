@@ -195,6 +195,7 @@
   }
   .rating-input { width: 58px !important; padding: 5px !important; text-align: center; font-weight: 800; font-size: 12px !important; }
   .team-input-sm { width: 88px !important; padding: 5px 6px !important; font-size: 12px !important; }
+  .reading-input-sm { width: 92px !important; padding: 5px 6px !important; font-size: 12px !important; }
 
   /* Member Master & Attendance Grid */
   .attend-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(114px, 1fr)); gap: 7px; margin-bottom: 10px; }
@@ -799,7 +800,7 @@
             </div>
           </div>
           <div class="form-group" style="margin-bottom:8px;">
-            <input type="search" id="inpMasterSearch" placeholder="メンバー名・所属で検索...">
+            <input type="search" id="inpMasterSearch" placeholder="メンバー名・読み・所属で検索...">
           </div>
           <div class="inline-add-row">
             <input type="text" id="inpNewMemberName" placeholder="名前">
@@ -825,6 +826,7 @@
               <thead>
                 <tr>
                   <th class="left">名前</th>
+                  <th>読み(音声)</th>
                   <th>性別</th>
                   <th>所属</th>
                   <th class="rating-only">初期R</th>
@@ -1420,6 +1422,7 @@ let appState = {
   memberMaster: [...DEFAULT_PLAYERS],
   memberTeams: {},
   memberGenders: {},
+  memberReadings: {},
   selectedAttendees: [...DEFAULT_PLAYERS],
   lastAttendees: [...DEFAULT_PLAYERS],
   initialRatings: {},
@@ -1482,6 +1485,7 @@ function ensureFields(state) {
   if (!Array.isArray(state.memberMaster)) state.memberMaster = [...(state.current.config.players || DEFAULT_PLAYERS)];
   if (!state.memberTeams || typeof state.memberTeams !== "object") state.memberTeams = {};
   if (!state.memberGenders || typeof state.memberGenders !== "object") state.memberGenders = {};
+  if (!state.memberReadings || typeof state.memberReadings !== "object") state.memberReadings = {};
   if (!Array.isArray(state.selectedAttendees)) state.selectedAttendees = [...(state.current.config.players || [])];
   if (!Array.isArray(state.lastAttendees)) state.lastAttendees = [...state.selectedAttendees];
   if (!state.initialRatings) state.initialRatings = {};
@@ -1527,6 +1531,7 @@ function loadState() {
           memberMaster: Array.from(allNames),
           memberTeams: p.memberTeams || {},
           memberGenders: p.memberGenders || {},
+          memberReadings: p.memberReadings || {},
           selectedAttendees: [...(p.selectedAttendees || p.current.config.players || [])],
           lastAttendees: [...(p.lastAttendees || p.current.config.players || [])],
           initialRatings: p.initialRatings || {},
@@ -1548,6 +1553,7 @@ function loadState() {
     memberMaster: [...DEFAULT_PLAYERS],
     memberTeams: {},
     memberGenders: {},
+    memberReadings: {},
     selectedAttendees: [...DEFAULT_PLAYERS],
     lastAttendees: [...DEFAULT_PLAYERS],
     initialRatings: {},
@@ -1679,6 +1685,10 @@ function renameMemberGlobally(oldName, newName) {
   if (appState.memberGenders[oldName] !== undefined) {
     appState.memberGenders[nn] = appState.memberGenders[oldName];
     delete appState.memberGenders[oldName];
+  }
+  if (appState.memberReadings[oldName] !== undefined) {
+    appState.memberReadings[nn] = appState.memberReadings[oldName];
+    delete appState.memberReadings[oldName];
   }
   repSess(appState.current);
   appState.history.forEach(repSess);
@@ -3212,18 +3222,24 @@ function renderMasterAndAttendees() {
   document.getElementById("masterCountBadge").textContent = `登録 ${master.length}名`;
   const q = (document.getElementById("inpMasterSearch")?.value || "").trim().toLowerCase();
   const filteredMaster = q
-    ? master.filter(p => p.toLowerCase().includes(q) || (appState.memberTeams[p] || "").toLowerCase().includes(q))
+    ? master.filter(p =>
+        p.toLowerCase().includes(q) ||
+        (appState.memberReadings[p] || "").toLowerCase().includes(q) ||
+        (appState.memberTeams[p] || "").toLowerCase().includes(q)
+      )
     : master;
   const tbody = document.getElementById("masterTableBody");
-  tbody.innerHTML = filteredMaster.length === 0 ? `<tr><td colspan="6" style="color:var(--text-muted);padding:14px;">該当するメンバーがいません</td></tr>` : "";
+  tbody.innerHTML = filteredMaster.length === 0 ? `<tr><td colspan="7" style="color:var(--text-muted);padding:14px;">該当するメンバーがいません</td></tr>` : "";
 
   filteredMaster.forEach(p => {
     const initR = getInitialRating(p), curR = cachedRatings.ratings[p] !== undefined ? cachedRatings.ratings[p] : initR;
-    const aff = appState.memberTeams[p] || "";
+    const aff = (appState.memberTeams[p] || "").replace(/"/g, "&quot;");
+    const rd = (appState.memberReadings[p] || "").replace(/"/g, "&quot;");
     const g = appState.memberGenders[p] || "";
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td class="left"><strong>${p}</strong></td>
+      <td><input type="text" class="reading-input-sm" value="${rd}" placeholder="よみ(任意)" data-readingof="${p}"></td>
       <td>
         <select class="gender-select-sm" data-genderof="${p}">
           <option value="" ${g === "" ? "selected" : ""}>-</option>
@@ -3238,6 +3254,12 @@ function renderMasterAndAttendees() {
         <button class="btn-rename-sm" data-ren="${p}">改名</button>
         <button class="btn-del-pair" data-delm="${p}">×</button>
       </td>`;
+    tr.querySelector(`[data-readingof="${p}"]`).onchange = (e) => {
+      const v = e.target.value.trim();
+      if (v) appState.memberReadings[p] = v; else delete appState.memberReadings[p];
+      saveState();
+      showToast(v ? `「${p}」の音声読みを「${v}」に設定しました` : `「${p}」の音声読み設定を解除しました`);
+    };
     tr.querySelector(`[data-genderof="${p}"]`).onchange = (e) => {
       const v = e.target.value;
       if (v) appState.memberGenders[p] = v; else delete appState.memberGenders[p];
@@ -3262,6 +3284,7 @@ function renderMasterAndAttendees() {
         appState.memberMaster = appState.memberMaster.filter(x => x !== p);
         appState.selectedAttendees = appState.selectedAttendees.filter(x => x !== p);
         delete appState.memberGenders[p];
+        delete appState.memberReadings[p];
         saveState(); renderMasterAndAttendees(); renderAllOptionLists();
       }
     };
@@ -6420,7 +6443,7 @@ function renderBadgesAndNemeses(sessions) {
   }
 }
 
-// --- 5. 音声読み上げコール（Web Speech API・無音対策＆日/中/英絞り込み版） ---
+// --- 5. 音声読み上げコール（Web Speech API・synthesis-failed自動フォールバック＆日/中/英絞り込み版） ---
 let cachedVoices = [];
 let activeUtterance = null;
 let speechTimer = null;
@@ -6445,7 +6468,7 @@ function populateSpeechVoices() {
   const zhVoices = cachedVoices.filter(v => getVoiceLangGroup(v) === "zh");
   const enVoices = cachedVoices.filter(v => getVoiceLangGroup(v) === "en");
 
-  let opts = `<option value="">音声: 自動(${jpVoices.length ? "日本語 " + jpVoices.length + "件" : "日本語未検出"})</option>`;
+  let opts = `<option value="">音声: 自動(端末既定・安定)</option>`;
   if (jpVoices.length > 0) {
     opts += `<optgroup label="日本語">` + jpVoices.map(v =>
       `<option value="${v.voiceURI}" ${appState.speechVoiceURI === v.voiceURI ? "selected" : ""}>🇯🇵 ${v.name}${v.localService ? "" : " (通信)"}</option>`
@@ -6475,7 +6498,7 @@ document.getElementById("selSpeechVoice").onchange = (e) => {
   speakJapanese("テスト音声です。");
 };
 
-function speakJapanese(text) {
+function speakJapanese(text, forceNoVoice = false) {
   if (!("speechSynthesis" in window)) {
     alert("このブラウザは音声読み上げ機能に対応していません。");
     return;
@@ -6490,39 +6513,50 @@ function speakJapanese(text) {
       const uttr = new SpeechSynthesisUtterance(text);
       uttr.lang = "ja-JP";
       uttr.rate = appState.speechRate || 1.05;
+      uttr.pitch = 1.0;
       uttr.volume = 1.0;
 
-      let chosen = null;
-      if (appState.speechVoiceURI) {
-        chosen = voices.find(v => v.voiceURI === appState.speechVoiceURI) || null;
-      }
-      if (!chosen) {
-        const jpVoices = voices.filter(v => getVoiceLangGroup(v) === "ja");
-        chosen = jpVoices.find(v => v.localService) || jpVoices[0] || null;
-      }
-      if (chosen) {
-        uttr.voice = chosen;
-        if (chosen.lang) uttr.lang = chosen.lang;
+      // Android Chromeのsynthesis-failed回避：
+      // 「自動」またはフォールバック時は uttr.voice を明示指定せず lang="ja-JP" のみで端末既定エンジンに任せる
+      let usedExplicitVoice = false;
+      if (!forceNoVoice && appState.speechVoiceURI) {
+        const chosen = voices.find(v => v.voiceURI === appState.speechVoiceURI) || null;
+        if (chosen) {
+          uttr.voice = chosen;
+          if (chosen.lang) uttr.lang = chosen.lang;
+          usedExplicitVoice = true;
+        }
       }
 
       uttr.onerror = (ev) => {
-        if (ev && ev.error && ev.error !== "canceled" && ev.error !== "interrupted") {
-          showToast(`⚠ 音声エラー: ${ev.error}`);
+        const errCode = ev && ev.error ? ev.error : "";
+        if (!errCode || errCode === "canceled" || errCode === "interrupted") return;
+        // 個別音声指定で失敗した場合、voice未指定（端末既定）で1回だけ自動リトライ
+        if (usedExplicitVoice && !forceNoVoice) {
+          showToast("⚠ 個別音声で失敗したため端末既定へ自動切替します");
+          speakJapanese(text, true);
+          return;
         }
+        showToast(`⚠ 音声エラー: ${errCode}`);
       };
       uttr.onend = () => { activeUtterance = null; };
 
       activeUtterance = uttr;
       window.speechSynthesis.speak(uttr);
-    }, 60);
+    }, 80);
   } catch (e) {
     showToast("音声読み上げの起動に失敗しました");
   }
 }
 
+function getSpeechName(name) {
+  const custom = appState.memberReadings && appState.memberReadings[name];
+  return (custom && custom.trim()) ? custom.trim() : name;
+}
+
 function formatPairForSpeech(pair) {
   const isNum = isCurNumberMode();
-  return isNum ? `${pair[0]}番、${pair[1]}番` : `${pair[0]}、${pair[1]}`;
+  return isNum ? `${pair[0]}番、${pair[1]}番` : `${getSpeechName(pair[0])}、${getSpeechName(pair[1])}`;
 }
 
 function speakMatch(r, cIdx) {
@@ -6542,7 +6576,9 @@ function speakRound(r) {
     script += `${m.court}、${formatPairForSpeech(m.p1)}ペア、対、${formatPairForSpeech(m.p2)}ペア。`;
   });
   if (roundObj.rest && roundObj.rest.length) {
-    const restText = isCurNumberMode() ? roundObj.rest.map(x => `${x}番`).join("、") : roundObj.rest.join("、");
+    const restText = isCurNumberMode()
+      ? roundObj.rest.map(x => `${x}番`).join("、")
+      : roundObj.rest.map(x => getSpeechName(x)).join("、");
     script += `休憩は、${restText}です。`;
   }
   speakJapanese(script);
