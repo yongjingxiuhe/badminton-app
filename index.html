@@ -309,8 +309,11 @@
   .round-section.collapsed-round .round-header { margin-bottom: 0; padding: 0; }
   .round-section.collapsed-round .round-matches-wrap { display: none; }
   .round-collapse-hint { font-size: 11px; color: var(--text-muted); margin-left: 4px; }
-  .round-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 7px; padding: 0 4px; flex-wrap: wrap; gap: 6px; }
-  .round-title { font-size: 15px; font-weight: 800; color: var(--gold); display: inline-flex; align-items: center; gap: 6px; }
+  .round-header { display: flex; flex-direction: column; gap: 4px; margin-bottom: 7px; padding: 0 4px; }
+  .round-header-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; width: 100%; }
+  .round-header-left { display: flex; align-items: center; gap: 5px; min-width: 0; flex-wrap: nowrap; }
+  .round-header-sub { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .round-title { font-size: 15px; font-weight: 800; color: var(--gold); display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
   .now-playing-badge {
     font-size: 10px; font-weight: 900; padding: 2px 7px; border-radius: 999px;
     background: var(--accent); color: #0b132b; letter-spacing: 0.02em;
@@ -322,16 +325,16 @@
   .match-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 9px 10px; margin-bottom: 8px; }
   .match-card.completed { border-color: rgba(34, 197, 94, 0.55); }
   .match-card.deuce-active { border-color: rgba(245, 158, 11, 0.8); box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.3); }
-  .match-top { display: flex; flex-direction: column; gap: 4px; margin-bottom: 7px; width: 100%; }
-  .match-top-main { display: flex; justify-content: space-between; align-items: center; gap: 4px; flex-wrap: nowrap; width: 100%; }
-  .match-top-left { display: flex; align-items: center; gap: 4px; min-width: 0; flex-shrink: 1; overflow: hidden; }
+  .match-top { display: flex; flex-direction: row; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 7px; width: 100%; }
+  .match-top-left-col { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+  .match-top-left { display: flex; align-items: center; gap: 4px; min-width: 0; flex-wrap: nowrap; }
   .match-actions { display: flex; align-items: center; gap: 3px; flex-shrink: 0; flex-wrap: nowrap; }
   .match-actions button {
-    height: 24px; padding: 0 6px; font-size: 10.5px; font-weight: 700; line-height: 1;
+    height: 25px; padding: 0 6px; font-size: 10.5px; font-weight: 700; line-height: 1;
     border-radius: 6px; white-space: nowrap; flex-shrink: 0; word-break: keep-all;
     display: inline-flex; align-items: center; justify-content: center;
   }
-  .match-rate-row { display: flex; align-items: center; width: 100%; }
+  .match-rate-row { display: flex; align-items: center; min-width: 0; max-width: 100%; }
   .edit-match-btn { background: rgba(56, 189, 248, 0.14); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.45); cursor: pointer; }
   .reshuffle-match-btn { background: rgba(245, 158, 11, 0.18); color: #fde68a; border: 1px solid rgba(245, 158, 11, 0.55); cursor: pointer; }
   .speak-match-btn { background: rgba(20, 184, 166, 0.18); color: #5eead4; border: 1px solid rgba(20, 184, 166, 0.5); cursor: pointer; padding: 0 6px !important; }
@@ -361,7 +364,7 @@
     font-size: 10px; font-weight: 900; padding: 2px 7px; border-radius: 6px;
     background: linear-gradient(135deg, #f59e0b, #ef4444); color: #fff; letter-spacing: 0.04em;
   }
-  .rate-diff-badge { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 5px; background: var(--purple-bg); color: #ddd6fe; border: 1px solid rgba(167, 139, 250, 0.35); display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; }
+  .rate-diff-badge { font-size: 9.5px; font-weight: 700; padding: 1px 6px; border-radius: 5px; background: var(--purple-bg); color: #ddd6fe; border: 1px solid rgba(167, 139, 250, 0.35); display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.35; }
   .number-match-line { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 10px 8px; background: var(--surface-2); border-radius: 10px; font-size: 17px; font-weight: 800; }
   .number-match-line .vs-lbl { color: var(--gold); font-size: 14px; }
 
@@ -2630,15 +2633,20 @@ function renderRounds() {
       ? `<div class="round-status">${getCurMatchPts()}点マッチ</div>`
       : `<div class="round-status ${isRoundDone ? 'done' : ''}">${isRoundDone ? `完了 (${done}/${totalM})` : `入力 (${done}/${totalM})`}</div>`;
 
+    const subRowHtml = (restHtml || collapseHint)
+      ? `<div class="round-header-sub">${restHtml}${collapseHint}</div>`
+      : "";
     const headerDiv = document.createElement("div");
     headerDiv.className = "round-header";
     headerDiv.innerHTML = `
-      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-        <div class="round-title">第${item.r}ラウンド${nowHtml}</div>
-        <button class="speak-round-btn" data-speakround="${item.r}" title="このラウンドを音声読み上げ">🔊 コール</button>
-        ${restHtml}${collapseHint}
+      <div class="round-header-top">
+        <div class="round-header-left">
+          <div class="round-title">第${item.r}ラウンド${nowHtml}</div>
+          <button class="speak-round-btn" data-speakround="${item.r}" title="このラウンドを音声読み上げ">🔊 コール</button>
+        </div>
+        ${statusHtml}
       </div>
-      ${statusHtml}`;
+      ${subRowHtml}`;
     const spkRBtn = headerDiv.querySelector(`[data-speakround="${item.r}"]`);
     if (spkRBtn) {
       spkRBtn.onclick = (e) => { e.stopPropagation(); speakRound(item.r); };
@@ -2669,15 +2677,15 @@ function createNumberMatchCard(r, cIdx, m) {
   card.className = "match-card";
   card.innerHTML = `
     <div class="match-top">
-      <div class="match-top-main">
+      <div class="match-top-left-col">
         <div class="match-top-left">
           <span class="court-badge ${cIdx % 2 === 1 ? 'alt' : ''}">${m.court}</span>
         </div>
-        <div class="match-actions">
-          <button class="speak-match-btn" data-speak="${r}_${cIdx}" title="音声読み上げ">🔊</button>
-          <button class="reshuffle-match-btn" data-reshuffle="${r}_${cIdx}" title="このコートだけ部分入れ替え">🔄組替</button>
-          <button class="edit-match-btn" data-edit="${r}_${cIdx}">編集</button>
-        </div>
+      </div>
+      <div class="match-actions">
+        <button class="speak-match-btn" data-speak="${r}_${cIdx}" title="音声読み上げ">🔊</button>
+        <button class="reshuffle-match-btn" data-reshuffle="${r}_${cIdx}" title="このコートだけ部分入れ替え">🔄組替</button>
+        <button class="edit-match-btn" data-edit="${r}_${cIdx}">編集</button>
       </div>
     </div>
     <div class="number-match-line">
@@ -2724,20 +2732,20 @@ function createMatchCard(r, cIdx, m) {
   card.className = "match-card" + (valid ? " completed" : "") + (isDeuceSituation ? " deuce-active" : "");
   card.innerHTML = `
     <div class="match-top">
-      <div class="match-top-main">
+      <div class="match-top-left-col">
         <div class="match-top-left">
           <span class="court-badge ${cIdx % 2 === 1 ? 'alt' : ''}">${m.court}</span>
           ${deuceBadgeHtml}
         </div>
-        <div class="match-actions">
-          ${predBtnHtml}
-          <button class="speak-match-btn" data-speak="${r}_${cIdx}" title="音声読み上げ">🔊</button>
-          <button class="reshuffle-match-btn" data-reshuffle="${r}_${cIdx}" title="このコートだけ部分入れ替え">🔄組替</button>
-          <button class="edit-match-btn" data-edit="${r}_${cIdx}">編集</button>
-          <button class="clear-btn" data-clear="${id}">クリア</button>
-        </div>
+        <div class="match-rate-row rating-only"><span class="rate-diff-badge">R ${r1.toFixed(1)} vs ${r2.toFixed(1)} (差${Math.abs(r1 - r2).toFixed(2)})</span></div>
       </div>
-      <div class="match-rate-row rating-only"><span class="rate-diff-badge">R合計 ${r1.toFixed(1)} vs ${r2.toFixed(1)}（差${Math.abs(r1 - r2).toFixed(2)}）</span></div>
+      <div class="match-actions">
+        ${predBtnHtml}
+        <button class="speak-match-btn" data-speak="${r}_${cIdx}" title="音声読み上げ">🔊</button>
+        <button class="reshuffle-match-btn" data-reshuffle="${r}_${cIdx}" title="このコートだけ部分入れ替え">🔄組替</button>
+        <button class="edit-match-btn" data-edit="${r}_${cIdx}">編集</button>
+        <button class="clear-btn" data-clear="${id}">クリア</button>
+      </div>
     </div>
     <div class="team-row ${w1 ? 'winner' : ''}">
       <div class="team-name">${tag1}${m.p1[0]}・${m.p1[1]}${chHtml(1)}${w1 ? '<span class="win-tag">WIN</span>' : ''}</div>
@@ -2782,11 +2790,22 @@ function createMatchCard(r, cIdx, m) {
   });
   card.querySelectorAll("[data-step]").forEach(btn => {
     btn.onclick = () => {
-      pushUndo(`第${r}R スコア調整`);
       const side = btn.dataset.side;
+      const delta = Number(btn.dataset.delta);
+      const curRaw = (cur().scores[id] && cur().scores[id][side] !== undefined) ? cur().scores[id][side] : "";
+      if (delta < 0 && curRaw === "") return;
+      pushUndo(`第${r}R スコア調整`);
       if (!cur().scores[id]) cur().scores[id] = { s1: "", s2: "" };
-      const cVal = cur().scores[id][side] === "" ? 0 : Number(cur().scores[id][side]);
-      cur().scores[id][side] = String(Math.max(0, Math.min(99, cVal + Number(btn.dataset.delta))));
+      if (delta < 0) {
+        const nextVal = Number(curRaw) + delta;
+        cur().scores[id][side] = nextVal <= 0 ? "" : String(nextVal);
+      } else {
+        const cVal = curRaw === "" ? 0 : Number(curRaw);
+        cur().scores[id][side] = String(Math.min(99, cVal + delta));
+      }
+      if (cur().scores[id].s1 === "" && cur().scores[id].s2 === "") {
+        delete cur().scores[id];
+      }
       saveState(); updateUIKeepScroll();
     };
   });
@@ -6401,14 +6420,19 @@ function renderBadgesAndNemeses(sessions) {
   }
 }
 
-// --- 5. 音声読み上げコール（Web Speech API・日本語音声明示指定対応） ---
+// --- 5. 音声読み上げコール（Web Speech API・無音対策＆日/中/英絞り込み版） ---
 let cachedVoices = [];
+let activeUtterance = null;
+let speechTimer = null;
 
-function isJapaneseVoice(v) {
-  if (!v) return false;
+function getVoiceLangGroup(v) {
+  if (!v) return "other";
   const lang = (v.lang || "").toLowerCase().replace("_", "-");
   const name = (v.name || "").toLowerCase();
-  return lang.startsWith("ja") || name.includes("japan") || name.includes("日本語") || name.includes("kyoko") || name.includes("otoya") || name.includes("haruka") || name.includes("nanami") || name.includes("ayumi");
+  if (lang.startsWith("ja") || name.includes("japan") || name.includes("日本語") || /kyoko|otoya|haruka|nanami|ayumi/.test(name)) return "ja";
+  if (lang.startsWith("zh") || name.includes("chinese") || name.includes("中文") || name.includes("中国") || name.includes("普通话")) return "zh";
+  if (lang.startsWith("en") || name.includes("english") || name.includes("英語")) return "en";
+  return "other";
 }
 
 function populateSpeechVoices() {
@@ -6417,18 +6441,24 @@ function populateSpeechVoices() {
   const sel = document.getElementById("selSpeechVoice");
   if (!sel) return;
 
-  const jpVoices = cachedVoices.filter(isJapaneseVoice);
-  const otherVoices = cachedVoices.filter(v => !isJapaneseVoice(v));
+  const jpVoices = cachedVoices.filter(v => getVoiceLangGroup(v) === "ja");
+  const zhVoices = cachedVoices.filter(v => getVoiceLangGroup(v) === "zh");
+  const enVoices = cachedVoices.filter(v => getVoiceLangGroup(v) === "en");
 
   let opts = `<option value="">音声: 自動(${jpVoices.length ? "日本語 " + jpVoices.length + "件" : "日本語未検出"})</option>`;
   if (jpVoices.length > 0) {
-    opts += `<optgroup label="日本語音声">` + jpVoices.map(v =>
-      `<option value="${v.voiceURI}" ${appState.speechVoiceURI === v.voiceURI ? "selected" : ""}>🇯🇵 ${v.name}</option>`
+    opts += `<optgroup label="日本語">` + jpVoices.map(v =>
+      `<option value="${v.voiceURI}" ${appState.speechVoiceURI === v.voiceURI ? "selected" : ""}>🇯🇵 ${v.name}${v.localService ? "" : " (通信)"}</option>`
     ).join("") + `</optgroup>`;
   }
-  if (otherVoices.length > 0) {
-    opts += `<optgroup label="その他の音声">` + otherVoices.slice(0, 15).map(v =>
-      `<option value="${v.voiceURI}" ${appState.speechVoiceURI === v.voiceURI ? "selected" : ""}>${v.name} (${v.lang})</option>`
+  if (zhVoices.length > 0) {
+    opts += `<optgroup label="中国語">` + zhVoices.map(v =>
+      `<option value="${v.voiceURI}" ${appState.speechVoiceURI === v.voiceURI ? "selected" : ""}>🇨🇳 ${v.name} (${v.lang})</option>`
+    ).join("") + `</optgroup>`;
+  }
+  if (enVoices.length > 0) {
+    opts += `<optgroup label="英語">` + enVoices.map(v =>
+      `<option value="${v.voiceURI}" ${appState.speechVoiceURI === v.voiceURI ? "selected" : ""}>🇺🇸 ${v.name} (${v.lang})</option>`
     ).join("") + `</optgroup>`;
   }
   sel.innerHTML = opts;
@@ -6451,28 +6481,40 @@ function speakJapanese(text) {
     return;
   }
   try {
+    if (speechTimer) { clearTimeout(speechTimer); speechTimer = null; }
     window.speechSynthesis.cancel();
-    const voices = window.speechSynthesis.getVoices() || cachedVoices || [];
-    const uttr = new SpeechSynthesisUtterance(text);
-    uttr.lang = "ja-JP";
-    uttr.rate = appState.speechRate || 1.05;
+    if (window.speechSynthesis.paused) window.speechSynthesis.resume();
 
-    let chosen = null;
-    if (appState.speechVoiceURI) {
-      chosen = voices.find(v => v.voiceURI === appState.speechVoiceURI) || null;
-    }
-    if (!chosen) {
-      const jpVoices = voices.filter(isJapaneseVoice);
-      // Google系や高品質な日本語音声を優先
-      chosen = jpVoices.find(v => /google|natural|neural|online|kyoko|nanami|haruka/i.test(v.name)) || jpVoices[0] || null;
-    }
-    if (chosen) {
-      uttr.voice = chosen;
-      if (chosen.lang) uttr.lang = chosen.lang;
-    } else if (voices.length > 0) {
-      showToast("⚠ 端末に日本語音声データがないため既定音声で再生します");
-    }
-    window.speechSynthesis.speak(uttr);
+    speechTimer = setTimeout(() => {
+      const voices = window.speechSynthesis.getVoices() || cachedVoices || [];
+      const uttr = new SpeechSynthesisUtterance(text);
+      uttr.lang = "ja-JP";
+      uttr.rate = appState.speechRate || 1.05;
+      uttr.volume = 1.0;
+
+      let chosen = null;
+      if (appState.speechVoiceURI) {
+        chosen = voices.find(v => v.voiceURI === appState.speechVoiceURI) || null;
+      }
+      if (!chosen) {
+        const jpVoices = voices.filter(v => getVoiceLangGroup(v) === "ja");
+        chosen = jpVoices.find(v => v.localService) || jpVoices[0] || null;
+      }
+      if (chosen) {
+        uttr.voice = chosen;
+        if (chosen.lang) uttr.lang = chosen.lang;
+      }
+
+      uttr.onerror = (ev) => {
+        if (ev && ev.error && ev.error !== "canceled" && ev.error !== "interrupted") {
+          showToast(`⚠ 音声エラー: ${ev.error}`);
+        }
+      };
+      uttr.onend = () => { activeUtterance = null; };
+
+      activeUtterance = uttr;
+      window.speechSynthesis.speak(uttr);
+    }, 60);
   } catch (e) {
     showToast("音声読み上げの起動に失敗しました");
   }
@@ -6516,6 +6558,8 @@ document.querySelectorAll("[data-speechrate]").forEach(btn => {
   };
 });
 document.getElementById("btnStopSpeech").onclick = () => {
+  if (speechTimer) { clearTimeout(speechTimer); speechTimer = null; }
+  activeUtterance = null;
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   showToast("音声読み上げを停止しました");
 };
