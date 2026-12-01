@@ -791,7 +791,7 @@
           <p class="note">「改名」ボタンで過去履歴・レートごと一括リネームできます。人数制限はありません。</p>
           <div style="background:rgba(14,165,233,0.12);border:1px solid rgba(56,189,248,0.45);border-radius:10px;padding:10px;margin-bottom:10px;">
             <div style="font-size:12px;font-weight:800;color:#7dd3fc;margin-bottom:4px;">🔄 CourtFlow メンバーマスター双方向同期</div>
-            <p class="note" style="margin-bottom:8px;">CourtFlowの実力(1〜10)と同期します。MatchFlowのレートは四捨五入して整数(1〜10)でCourtFlowへ反映されます。</p>
+            <p class="note" style="margin-bottom:8px;">CourtFlowの実力(1〜10)・性別・読み（音声用）を双方向同期します。MatchFlowのレートは四捨五入して整数(1〜10)でCourtFlowへ反映されます。</p>
             <div class="btn-row" style="margin-bottom:0;">
               <button class="action-btn btn-primary btn-small" id="btnCfPull">CourtFlowから取込</button>
               <button class="action-btn btn-teal btn-small" id="btnCfPush">CourtFlowへ反映</button>
@@ -3353,26 +3353,36 @@ function importFromCourtFlowData(cfState) {
     return;
   }
   pushUndo("CourtFlowからメンバー取込");
-  let added = 0, updated = 0;
+  if (!appState.memberReadings || typeof appState.memberReadings !== "object") appState.memberReadings = {};
+  let added = 0, updated = 0, readingSynced = 0;
   cfState.master.forEach(m => {
     const name = String(m.name || "").trim();
     if (!name) return;
+    const cfReading = typeof m.reading === "string" ? m.reading.trim() : "";
     const exName = appState.memberMaster.find(n => n.trim().toLowerCase() === name.toLowerCase());
     if (exName) {
       if ((m.gender === "M" || m.gender === "F") && !appState.memberGenders[exName]) {
         appState.memberGenders[exName] = m.gender;
         updated++;
       }
+      if (cfReading) {
+        appState.memberReadings[exName] = cfReading;
+        readingSynced++;
+      }
     } else {
       appState.memberMaster.push(name);
       if (m.gender === "M" || m.gender === "F") appState.memberGenders[name] = m.gender;
+      if (cfReading) {
+        appState.memberReadings[name] = cfReading;
+        readingSynced++;
+      }
       appState.initialRatings[name] = clampRating(Number(m.skill) || DEFAULT_RATING);
       added++;
     }
   });
   saveState();
   renderAll();
-  showToast(`CourtFlowから取込完了（新規${added}名・性別補完${updated}名 / 既存レート保護）`);
+  showToast(`CourtFlowから取込完了（新規${added}名・性別補完${updated}名・読み${readingSynced}件 / 既存レート保護）`);
 }
 
 document.getElementById("btnCfPull").onclick = () => {
@@ -3398,32 +3408,42 @@ document.getElementById("btnCfPush").onclick = () => {
     refreshRatingsCache();
     const cfState = JSON.parse(raw);
     if (!Array.isArray(cfState.master)) cfState.master = [];
-    let added = 0, updated = 0;
+    let added = 0, updated = 0, readingSynced = 0;
     appState.memberMaster.forEach(rawName => {
       const name = String(rawName || "").trim();
       if (!name) return;
       const curR = cachedRatings.ratings[name] ?? getInitialRating(name);
       const skillInt = clampSkill10(curR);
       const mfGender = appState.memberGenders[name] === "F" ? "F" : (appState.memberGenders[name] === "M" ? "M" : null);
+      const mfReading = (appState.memberReadings && typeof appState.memberReadings[name] === "string")
+        ? appState.memberReadings[name].trim() : "";
       const ex = cfState.master.find(m => String(m.name || "").trim().toLowerCase() === name.toLowerCase());
       if (ex) {
         if (mfGender) ex.gender = mfGender;
         ex.skill = skillInt;
+        if (mfReading) {
+          ex.reading = mfReading;
+          readingSynced++;
+        } else if (typeof ex.reading !== "string") {
+          ex.reading = "";
+        }
         if (cfState.session && cfState.session.participants && cfState.session.participants[ex.id]) {
           cfState.session.participants[ex.id].gender = ex.gender;
           cfState.session.participants[ex.id].skill = ex.skill;
+          cfState.session.participants[ex.id].reading = ex.reading || "";
         }
         updated++;
       } else {
         cfState.master.push({
           id: "m_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6),
-          name, gender: mfGender || "M", skill: skillInt
+          name, reading: mfReading, gender: mfGender || "M", skill: skillInt
         });
+        if (mfReading) readingSynced++;
         added++;
       }
     });
     localStorage.setItem(COURTFLOW_STORAGE_KEY, JSON.stringify(cfState));
-    showToast(`CourtFlowへ反映完了（新規${added}名・更新${updated}名 / skill 1〜10整数化）`);
+    showToast(`CourtFlowへ反映完了（新規${added}名・更新${updated}名・読み${readingSynced}件 / skill 1〜10整数化）`);
   } catch (e) {
     alert("CourtFlowへの反映に失敗しました。");
   }
