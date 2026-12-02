@@ -617,30 +617,15 @@
 
 
   /* === v13 Enhanced Features CSS === */
-  /* Timer Bar in Score Toolbar */
-  .timer-bar-row {
-    display: flex; align-items: center; justify-content: space-between; gap: 5px; flex-wrap: wrap;
-    border-top: 1px solid rgba(58, 80, 107, 0.5); padding-top: 6px; margin-top: 1px;
-  }
-  .timer-display {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 16px; font-weight: 900; color: var(--gold);
-    background: var(--bg); border: 1px solid var(--border); border-radius: 7px;
-    padding: 2px 8px; min-width: 68px; text-align: center; letter-spacing: 0.04em;
-  }
-  .timer-display.warn { color: #fde68a; border-color: var(--amber); background: rgba(245, 158, 11, 0.18); }
-  .timer-display.done { color: #fca5a5; border-color: var(--red); background: rgba(239, 68, 68, 0.22); animation: pulseTimer 1s infinite; }
-  @keyframes pulseTimer { 0%,100% { opacity: 1; } 50% { opacity: 0.55; } }
-  .timer-ctrl-btn {
-    height: 26px; padding: 0 8px; font-size: 11px; font-weight: 800; border-radius: 7px;
-    border: 1px solid var(--border); background: var(--surface-2); color: var(--text); cursor: pointer;
-    white-space: nowrap;
-  }
-  .timer-ctrl-btn.running { background: rgba(245, 158, 11, 0.25); border-color: var(--amber); color: #fde68a; }
-  .timer-ctrl-btn.primary { background: rgba(56, 189, 248, 0.2); border-color: var(--accent); color: var(--accent); }
+  /* Court Board Open & Control Buttons */
   .board-open-btn {
     height: 26px; padding: 0 9px; font-size: 11px; font-weight: 800; border-radius: 7px;
     border: 1px solid rgba(167, 139, 250, 0.6); background: rgba(167, 139, 250, 0.18); color: #ddd6fe;
+    cursor: pointer; white-space: nowrap; flex-shrink: 0;
+  }
+  .board-ctrl-btn {
+    height: 36px; padding: 0 12px; font-size: 13px; font-weight: 800; border-radius: 8px;
+    border: 1px solid rgba(20, 184, 166, 0.55); background: rgba(20, 184, 166, 0.2); color: #5eead4;
     cursor: pointer; white-space: nowrap;
   }
 
@@ -655,14 +640,6 @@
     border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 12px;
   }
   .board-round-title { font-size: 22px; font-weight: 900; color: var(--gold); }
-  .board-timer-big {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 28px; font-weight: 900; color: var(--gold);
-    background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px;
-    padding: 4px 14px; letter-spacing: 0.05em;
-  }
-  .board-timer-big.warn { color: #fde68a; border-color: var(--amber); }
-  .board-timer-big.done { color: #fca5a5; border-color: var(--red); }
   .board-court-grid {
     display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-bottom: 12px;
   }
@@ -807,30 +784,10 @@
         <button class="clear-btn btn-stop-slim" id="btnStopSpeech" title="読み上げを停止">🔇 停止</button>
       </div>
       <div class="score-toolbar-row">
-        <select id="selSpeechVoice" class="voice-select-slim" title="読み上げ音声の選択">
-          <option value="">音声: 自動(日本語優先)</option>
+        <select id="selSpeechVoice" class="voice-select-slim" style="flex:1;min-width:0;" title="読み上げ音声の選択">
+          <option value="">音声: 自動(端末既定・安定)</option>
         </select>
-      </div>
-      <div class="timer-bar-row">
-        <div style="display:flex;align-items:center;gap:5px;">
-          <span class="lbl">⏱</span>
-          <span class="timer-display" id="timerDisplay">10:00</span>
-          <button class="timer-ctrl-btn primary" id="btnTimerToggle">開始</button>
-          <button class="timer-ctrl-btn" id="btnTimerReset">リセット</button>
-        </div>
-        <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
-          <div class="mini-seg">
-            <button class="mini-seg-btn" data-timerpreset="7">7分</button>
-            <button class="mini-seg-btn active" data-timerpreset="10">10分</button>
-            <button class="mini-seg-btn" data-timerpreset="12">12分</button>
-            <button class="mini-seg-btn" data-timerpreset="15">15分</button>
-          </div>
-          <label class="inline-chk subtle-chk" title="終了・残り1分時に音声とビープ音で通知">
-            <input type="checkbox" id="chkTimerVoice" checked>
-            <span>通知音</span>
-          </label>
-          <button class="board-open-btn" id="btnOpenCourtBoard" title="体育館・タブレット向けの大画面コートボードを開く">📺 大画面ボード</button>
-        </div>
+        <button class="board-open-btn" id="btnOpenCourtBoard" title="体育館・タブレット向けの大画面コートボードを開く">📺 大画面ボード</button>
       </div>
     </div>
 
@@ -1657,9 +1614,7 @@
         <div class="note" id="boardTitle" style="margin:2px 0 0 0;"></div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-        <span class="board-timer-big" id="boardTimerDisplay">10:00</span>
-        <button class="timer-ctrl-btn primary" id="btnBoardTimerToggle" style="height:36px;padding:0 12px;font-size:13px;">開始</button>
-        <button class="timer-ctrl-btn" id="btnBoardSpeak" style="height:36px;padding:0 12px;font-size:13px;">🔊 コール</button>
+        <button class="board-ctrl-btn" id="btnBoardSpeak">🔊 コール</button>
       </div>
     </div>
     <div class="board-court-grid" id="boardCourtGrid"></div>
@@ -6937,10 +6892,12 @@ function renderBadgesAndNemeses(sessions) {
   }
 }
 
-// --- 5. 音声読み上げコール（Web Speech API・synthesis-failed自動フォールバック＆日/中/英絞り込み版） ---
+// --- 5. 音声読み上げコール（Web Speech API・Android Chrome synthesis-failed対策＆日/中/英絞り込み版） ---
 let cachedVoices = [];
 let activeUtterance = null;
-let speechTimer = null;
+let speechDelayHandle = null;
+let speechSeqId = 0;
+const SPEECH_CANCEL_DELAY_MS = 130;
 
 function getVoiceLangGroup(v) {
   if (!v) return "other";
@@ -6952,30 +6909,49 @@ function getVoiceLangGroup(v) {
   return "other";
 }
 
+function sortVoicesLocalFirst(list) {
+  return [...list].sort((a, b) => {
+    const la = a.localService === true ? 0 : 1;
+    const lb = b.localService === true ? 0 : 1;
+    if (la !== lb) return la - lb;
+    const da = a.default ? 0 : 1;
+    const db = b.default ? 0 : 1;
+    if (da !== db) return da - db;
+    return (a.name || "").localeCompare(b.name || "");
+  });
+}
+
+function pickStableLocalJaVoice(voices) {
+  if (!Array.isArray(voices) || voices.length === 0) return null;
+  const localJa = voices.filter(v => getVoiceLangGroup(v) === "ja" && v.localService === true);
+  if (localJa.length === 0) return null;
+  return localJa.find(v => v.default) || localJa[0];
+}
+
 function populateSpeechVoices() {
   if (!("speechSynthesis" in window)) return;
   cachedVoices = window.speechSynthesis.getVoices() || [];
   const sel = document.getElementById("selSpeechVoice");
   if (!sel) return;
 
-  const jpVoices = cachedVoices.filter(v => getVoiceLangGroup(v) === "ja");
-  const zhVoices = cachedVoices.filter(v => getVoiceLangGroup(v) === "zh");
-  const enVoices = cachedVoices.filter(v => getVoiceLangGroup(v) === "en");
+  const jpVoices = sortVoicesLocalFirst(cachedVoices.filter(v => getVoiceLangGroup(v) === "ja"));
+  const zhVoices = sortVoicesLocalFirst(cachedVoices.filter(v => getVoiceLangGroup(v) === "zh"));
+  const enVoices = sortVoicesLocalFirst(cachedVoices.filter(v => getVoiceLangGroup(v) === "en"));
 
   let opts = `<option value="">音声: 自動(端末既定・安定)</option>`;
   if (jpVoices.length > 0) {
     opts += `<optgroup label="日本語">` + jpVoices.map(v =>
-      `<option value="${v.voiceURI}" ${appState.speechVoiceURI === v.voiceURI ? "selected" : ""}>🇯🇵 ${v.name}${v.localService ? "" : " (通信)"}</option>`
+      `<option value="${escapeHtmlMini(v.voiceURI)}" ${appState.speechVoiceURI === v.voiceURI ? "selected" : ""}>🇯🇵 ${escapeHtmlMini(v.name)}${v.localService ? "" : " (通信)"}</option>`
     ).join("") + `</optgroup>`;
   }
   if (zhVoices.length > 0) {
     opts += `<optgroup label="中国語">` + zhVoices.map(v =>
-      `<option value="${v.voiceURI}" ${appState.speechVoiceURI === v.voiceURI ? "selected" : ""}>🇨🇳 ${v.name} (${v.lang})</option>`
+      `<option value="${escapeHtmlMini(v.voiceURI)}" ${appState.speechVoiceURI === v.voiceURI ? "selected" : ""}>🇨🇳 ${escapeHtmlMini(v.name)} (${escapeHtmlMini(v.lang)})${v.localService ? "" : " (通信)"}</option>`
     ).join("") + `</optgroup>`;
   }
   if (enVoices.length > 0) {
     opts += `<optgroup label="英語">` + enVoices.map(v =>
-      `<option value="${v.voiceURI}" ${appState.speechVoiceURI === v.voiceURI ? "selected" : ""}>🇺🇸 ${v.name} (${v.lang})</option>`
+      `<option value="${escapeHtmlMini(v.voiceURI)}" ${appState.speechVoiceURI === v.voiceURI ? "selected" : ""}>🇺🇸 ${escapeHtmlMini(v.name)} (${escapeHtmlMini(v.lang)})${v.localService ? "" : " (通信)"}</option>`
     ).join("") + `</optgroup>`;
   }
   sel.innerHTML = opts;
@@ -6992,52 +6968,79 @@ document.getElementById("selSpeechVoice").onchange = (e) => {
   speakJapanese("テスト音声です。");
 };
 
-function speakJapanese(text, forceNoVoice = false) {
+function speakJapanese(text, forceFallbackDefault = false) {
   if (!("speechSynthesis" in window)) {
     alert("このブラウザは音声読み上げ機能に対応していません。");
     return;
   }
-  try {
-    if (speechTimer) { clearTimeout(speechTimer); speechTimer = null; }
-    window.speechSynthesis.cancel();
-    if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+  const cleanText = String(text || "").trim();
+  if (!cleanText) return;
 
-    speechTimer = setTimeout(() => {
-      const voices = window.speechSynthesis.getVoices() || cachedVoices || [];
-      const uttr = new SpeechSynthesisUtterance(text);
+  try {
+    const seq = ++speechSeqId;
+    if (speechDelayHandle) { clearTimeout(speechDelayHandle); speechDelayHandle = null; }
+    window.speechSynthesis.cancel();
+
+    const delayMs = forceFallbackDefault ? 150 : SPEECH_CANCEL_DELAY_MS;
+    speechDelayHandle = setTimeout(() => {
+      speechDelayHandle = null;
+      if (seq !== speechSeqId) return;
+
+      const synth = window.speechSynthesis;
+      if (synth.paused) synth.resume();
+
+      const freshVoices = synth.getVoices();
+      const voices = (freshVoices && freshVoices.length > 0) ? freshVoices : (cachedVoices || []);
+      if (freshVoices && freshVoices.length > 0) cachedVoices = freshVoices;
+
+      const uttr = new SpeechSynthesisUtterance(cleanText);
       uttr.lang = "ja-JP";
-      uttr.rate = appState.speechRate || 1.05;
+      uttr.rate = Math.max(0.5, Math.min(2.0, Number(appState.speechRate) || 1.05));
       uttr.pitch = 1.0;
       uttr.volume = 1.0;
 
-      // Android Chromeのsynthesis-failed回避：
-      // 「自動」またはフォールバック時は uttr.voice を明示指定せず lang="ja-JP" のみで端末既定エンジンに任せる
-      let usedExplicitVoice = false;
-      if (!forceNoVoice && appState.speechVoiceURI) {
-        const chosen = voices.find(v => v.voiceURI === appState.speechVoiceURI) || null;
-        if (chosen) {
-          uttr.voice = chosen;
-          if (chosen.lang) uttr.lang = chosen.lang;
-          usedExplicitVoice = true;
+      // 音声選択ロジック（Android Chrome synthesis-failed 対策）:
+      // 1) フォールバックリトライ時は voice = null / lang = "ja-JP" のみ指定
+      // 2) 明示選択時はその voice を適用
+      // 3) 「自動(端末既定・安定)」選択時はネットワーク音声を強制せず、
+      //    ローカル日本語音声 (localService === true) が確実に取得できる場合のみ優先適用
+      let assignedVoice = null;
+      if (!forceFallbackDefault) {
+        if (appState.speechVoiceURI) {
+          assignedVoice = voices.find(v => v.voiceURI === appState.speechVoiceURI) || null;
+        } else {
+          assignedVoice = pickStableLocalJaVoice(voices);
         }
       }
 
+      if (assignedVoice) {
+        uttr.voice = assignedVoice;
+        uttr.lang = assignedVoice.lang || "ja-JP";
+      } else {
+        uttr.voice = null;
+        uttr.lang = "ja-JP";
+      }
+
       uttr.onerror = (ev) => {
+        if (seq !== speechSeqId) return;
         const errCode = ev && ev.error ? ev.error : "";
         if (!errCode || errCode === "canceled" || errCode === "interrupted") return;
-        // 個別音声指定で失敗した場合、voice未指定（端末既定）で1回だけ自動リトライ
-        if (usedExplicitVoice && !forceNoVoice) {
-          showToast("⚠ 個別音声で失敗したため端末既定へ自動切替します");
-          speakJapanese(text, true);
+        // 指定voiceで synthesis-failed 等が発生した場合、1回だけ voice = null（端末デフォルト・ja-JP）にフォールバックして自動リトライ
+        if (!forceFallbackDefault && uttr.voice !== null) {
+          showToast("⚠ 音声切替中（端末既定音声で再試行します）");
+          speakJapanese(cleanText, true);
           return;
         }
+        activeUtterance = null;
         showToast(`⚠ 音声エラー: ${errCode}`);
       };
-      uttr.onend = () => { activeUtterance = null; };
+      uttr.onend = () => {
+        if (seq === speechSeqId) activeUtterance = null;
+      };
 
       activeUtterance = uttr;
-      window.speechSynthesis.speak(uttr);
-    }, 80);
+      synth.speak(uttr);
+    }, delayMs);
   } catch (e) {
     showToast("音声読み上げの起動に失敗しました");
   }
@@ -7088,7 +7091,8 @@ document.querySelectorAll("[data-speechrate]").forEach(btn => {
   };
 });
 document.getElementById("btnStopSpeech").onclick = () => {
-  if (speechTimer) { clearTimeout(speechTimer); speechTimer = null; }
+  speechSeqId++;
+  if (speechDelayHandle) { clearTimeout(speechDelayHandle); speechDelayHandle = null; }
   activeUtterance = null;
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   showToast("音声読み上げを停止しました");
@@ -7097,10 +7101,9 @@ document.getElementById("btnStopSpeech").onclick = () => {
 
 // ==========================================
 // NEW v13 ENHANCEMENTS:
-// 1. ラウンド進行タイマー＆終了アラーム（Web Audio + 音声通知）
-// 2. 大画面コートボード表示 ＆ A4印刷レイアウト（@media print）
-// 3. ペア別レーティング・選手フィルター＆ソート強化 ＆ 開催回比較（前回 vs 今回）
-// 4. 試合結果CSV一括インポート ＆ JSON履歴マージ統合
+// 1. 大画面コートボード表示 ＆ A4印刷レイアウト（@media print）
+// 2. ペア別レーティング・選手フィルター＆ソート強化 ＆ 開催回比較（前回 vs 今回）
+// 3. 試合結果CSV一括インポート ＆ JSON履歴マージ統合
 // ==========================================
 
 let pairPlayerFilter = "";
@@ -7120,121 +7123,7 @@ document.querySelectorAll("#pairSortFilter .pill-btn").forEach(btn => {
   };
 });
 
-// --- 1. ラウンド進行タイマー＆終了アラーム ---
-let timerTotalSec = 600;
-let timerRemainSec = 600;
-let timerInterval = null;
-let timerOneMinNotified = false;
-
-function formatTimerMMSS(sec) {
-  const s = Math.max(0, Math.floor(sec));
-  const mm = String(Math.floor(s / 60)).padStart(2, "0");
-  const ss = String(s % 60).padStart(2, "0");
-  return `${mm}:${ss}`;
-}
-
-function playTimerBeep(type = "end") {
-  try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const tones = type === "warn" ? [880, 880] : [1046.5, 1318.5, 1568.0];
-    tones.forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.value = freq;
-      const start = ctx.currentTime + i * 0.22;
-      gain.gain.setValueAtTime(0.001, start);
-      gain.gain.exponentialRampToValueAtTime(0.22, start + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.19);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(start);
-      osc.stop(start + 0.2);
-    });
-  } catch (e) {}
-}
-
-function updateTimerUI() {
-  const txt = formatTimerMMSS(timerRemainSec);
-  const clsState = timerRemainSec === 0 ? "done" : (timerRemainSec <= 60 ? "warn" : "");
-  const d1 = document.getElementById("timerDisplay");
-  const d2 = document.getElementById("boardTimerDisplay");
-  const b1 = document.getElementById("btnTimerToggle");
-  const b2 = document.getElementById("btnBoardTimerToggle");
-  const running = timerInterval !== null;
-
-  if (d1) { d1.textContent = txt; d1.className = "timer-display" + (clsState ? " " + clsState : ""); }
-  if (d2) { d2.textContent = txt; d2.className = "board-timer-big" + (clsState ? " " + clsState : ""); }
-  if (b1) {
-    b1.textContent = running ? "一時停止" : (timerRemainSec === 0 ? "再開" : "開始");
-    b1.className = "timer-ctrl-btn " + (running ? "running" : "primary");
-  }
-  if (b2) {
-    b2.textContent = running ? "一時停止" : (timerRemainSec === 0 ? "再開" : "開始");
-    b2.className = "timer-ctrl-btn " + (running ? "running" : "primary");
-  }
-}
-
-function toggleRoundTimer() {
-  if (timerInterval !== null) {
-    clearInterval(timerInterval);
-    timerInterval = null;
-    updateTimerUI();
-    return;
-  }
-  if (timerRemainSec <= 0) {
-    timerRemainSec = timerTotalSec;
-    timerOneMinNotified = false;
-  }
-  timerInterval = setInterval(() => {
-    timerRemainSec = Math.max(0, timerRemainSec - 1);
-    const notifyOn = !!document.getElementById("chkTimerVoice")?.checked;
-    if (timerRemainSec === 60 && timerTotalSec > 60 && !timerOneMinNotified) {
-      timerOneMinNotified = true;
-      if (notifyOn) {
-        playTimerBeep("warn");
-        if ("speechSynthesis" in window) speakJapanese("残り1分です。");
-      }
-      showToast("⏱ 残り1分です！");
-    }
-    if (timerRemainSec === 0) {
-      clearInterval(timerInterval);
-      timerInterval = null;
-      if (notifyOn) {
-        playTimerBeep("end");
-        if ("speechSynthesis" in window) speakJapanese("試合終了の時間です。");
-      }
-      showToast("⏰ タイムアップ！試合終了の時間です");
-    }
-    updateTimerUI();
-  }, 1000);
-  updateTimerUI();
-}
-
-function resetRoundTimer(newMinutes = null) {
-  if (timerInterval !== null) { clearInterval(timerInterval); timerInterval = null; }
-  if (newMinutes !== null) timerTotalSec = Math.max(60, Math.round(newMinutes * 60));
-  timerRemainSec = timerTotalSec;
-  timerOneMinNotified = false;
-  updateTimerUI();
-}
-
-document.getElementById("btnTimerToggle").onclick = toggleRoundTimer;
-document.getElementById("btnTimerReset").onclick = () => { resetRoundTimer(); showToast("タイマーをリセットしました"); };
-document.querySelectorAll("[data-timerpreset]").forEach(btn => {
-  btn.onclick = () => {
-    document.querySelectorAll("[data-timerpreset]").forEach(x => x.classList.remove("active"));
-    btn.classList.add("active");
-    const mins = Number(btn.dataset.timerpreset) || 10;
-    resetRoundTimer(mins);
-    showToast(`タイマーを ${mins}分 に設定しました`);
-  };
-});
-updateTimerUI();
-
-// --- 2. 大画面コートボード表示 ---
+// --- 1. 大画面コートボード表示 ---
 let boardViewRound = 1;
 
 function renderCourtBoard() {
@@ -7289,7 +7178,6 @@ function renderCourtBoard() {
 
   document.getElementById("btnBoardPrevR").disabled = boardViewRound <= 1;
   document.getElementById("btnBoardNextR").disabled = boardViewRound >= totalR;
-  updateTimerUI();
 }
 
 document.getElementById("btnOpenCourtBoard").onclick = () => {
@@ -7304,7 +7192,6 @@ document.getElementById("courtBoardModal").addEventListener("click", (e) => {
 });
 document.getElementById("btnBoardPrevR").onclick = () => { boardViewRound--; renderCourtBoard(); };
 document.getElementById("btnBoardNextR").onclick = () => { boardViewRound++; renderCourtBoard(); };
-document.getElementById("btnBoardTimerToggle").onclick = toggleRoundTimer;
 document.getElementById("btnBoardSpeak").onclick = () => speakRound(boardViewRound);
 
 // --- 2b. A4印刷レイアウト生成 ---
