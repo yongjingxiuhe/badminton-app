@@ -848,22 +848,19 @@
   .ppb-caret { color: var(--accent); font-size: 11px; flex-shrink: 0; opacity: 0.9; }
 
   .pp-modal-backdrop {
-    position: fixed; inset: 0; background: rgba(5, 10, 24, 0.8); backdrop-filter: blur(4px);
-    z-index: 650; display: none; align-items: flex-end; justify-content: center; padding: 0;
+    position: fixed; inset: 0; background: rgba(5, 10, 24, 0.82); backdrop-filter: blur(4px);
+    z-index: 650; display: none; align-items: center; justify-content: center; padding: 12px;
   }
   .pp-modal-backdrop.open { display: flex; }
   .pp-modal-sheet {
-    width: 100%; max-width: 560px; max-height: 85vh; max-height: 85dvh;
-    background: var(--surface); border: 1px solid var(--accent);
-    border-radius: 18px 18px 0 0;
-    padding: 12px 14px calc(16px + env(safe-area-inset-bottom, 0px));
+    width: 100%; max-width: 540px; height: auto;
+    max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px);
+    background: var(--surface); border: 1.5px solid var(--accent);
+    border-radius: 16px;
+    padding: 12px;
     display: flex; flex-direction: column; gap: 8px;
     overflow: hidden;
-    box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.65);
-  }
-  @media (min-width: 640px) {
-    .pp-modal-backdrop { align-items: center; padding: 16px; }
-    .pp-modal-sheet { border-radius: 16px; max-height: 82vh; max-height: 82dvh; }
+    box-shadow: 0 16px 44px rgba(0, 0, 0, 0.72);
   }
   .pp-header {
     display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0;
@@ -882,10 +879,10 @@
   }
   .pp-clear-btn:hover { border-color: var(--accent); color: var(--accent); }
   .pp-grid {
-    flex: 1; min-height: 0;
+    flex: 1 1 auto; min-height: 0;
     display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px;
     align-content: start;
-    overflow-y: auto; padding: 2px 1px 12px; -webkit-overflow-scrolling: touch;
+    overflow-y: auto; padding: 4px 2px 8px; -webkit-overflow-scrolling: touch;
   }
   .pp-chip {
     background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px;
@@ -935,6 +932,122 @@
     border-color: rgba(239, 68, 68, 0.55); background: rgba(239, 68, 68, 0.18); color: #fca5a5;
   }
   .warn-val { color: #fde68a; font-weight: 800; }
+
+
+  /* === v13.6 Circular Score Dial Modal & Player Search Share === */
+  .score-input {
+    cursor: pointer; caret-color: transparent; user-select: none;
+    transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+  }
+  .score-input:hover, .score-input:focus {
+    border-color: var(--accent); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.3); outline: none;
+  }
+  .sd-modal-dialog {
+    width: 100%; max-width: 380px;
+    max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+    background: var(--surface); border: 1.5px solid var(--accent);
+    border-radius: 18px; padding: 14px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.78);
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .sd-header {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  }
+  .sd-title { font-size: 14px; font-weight: 900; color: var(--gold); margin: 0; }
+  .sd-sides-bar {
+    display: grid; grid-template-columns: 1fr auto 1fr; gap: 6px; align-items: center;
+  }
+  .sd-side-tab {
+    background: var(--bg); border: 1.5px solid var(--border); border-radius: 12px;
+    padding: 7px 8px; text-align: center; cursor: pointer; transition: all 0.15s;
+    color: var(--text); font-family: inherit; min-width: 0;
+  }
+  .sd-side-tab.active {
+    border-color: var(--accent); background: rgba(2, 132, 199, 0.24);
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.3);
+  }
+  .sd-side-tab.team-red.active {
+    border-color: #f87171; background: rgba(220, 38, 38, 0.25);
+    box-shadow: 0 0 0 2px rgba(248, 113, 113, 0.35);
+  }
+  .sd-side-tab.team-white.active {
+    border-color: #f8fafc; background: rgba(241, 245, 249, 0.18);
+    box-shadow: 0 0 0 2px rgba(248, 250, 252, 0.3);
+  }
+  .sd-side-name {
+    font-size: 11px; font-weight: 800; color: var(--text-muted);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 2px;
+  }
+  .sd-side-tab.active .sd-side-name { color: var(--text); }
+  .sd-side-val { font-size: 26px; font-weight: 900; line-height: 1.1; color: var(--gold); }
+  .sd-vs { font-size: 12px; font-weight: 900; color: var(--text-muted); }
+
+  .sd-dial-wrap {
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+  }
+  .sd-dial-stage {
+    position: relative; width: 288px; height: 288px;
+    border-radius: 50%;
+    background: radial-gradient(circle at center, rgba(11, 19, 43, 0.95) 0%, rgba(15, 27, 56, 0.92) 52%, rgba(28, 37, 65, 0.95) 100%);
+    border: 1.5px solid rgba(56, 189, 248, 0.35);
+    box-shadow: inset 0 0 26px rgba(0, 0, 0, 0.55);
+    user-select: none; flex-shrink: 0;
+  }
+  .sd-ring-guide {
+    position: absolute; border-radius: 50%; pointer-events: none;
+    border: 1px dashed rgba(148, 163, 184, 0.22);
+    left: 50%; top: 50%; transform: translate(-50%, -50%);
+  }
+  .sd-ring-guide.outer { width: 236px; height: 236px; }
+  .sd-ring-guide.inner { width: 132px; height: 132px; }
+  .sd-center-hub {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: 66px; height: 66px; border-radius: 50%;
+    background: var(--bg); border: 1.5px solid var(--border);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    pointer-events: none; text-align: center;
+  }
+  .sd-hub-lbl { font-size: 9px; font-weight: 800; color: var(--accent); line-height: 1.1; }
+  .sd-hub-val { font-size: 20px; font-weight: 900; color: var(--gold); line-height: 1.1; }
+  .sd-num-btn {
+    position: absolute; transform: translate(-50%, -50%);
+    border-radius: 50%; border: 1px solid var(--border);
+    background: var(--surface-2); color: var(--text);
+    font-weight: 900; font-family: inherit; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: transform 0.1s, background 0.12s, border-color 0.12s;
+  }
+  .sd-num-btn:active { transform: translate(-50%, -50%) scale(0.92); }
+  .sd-num-btn.inner { width: 34px; height: 34px; font-size: 14px; background: rgba(38, 51, 88, 0.92); }
+  .sd-num-btn.outer { width: 40px; height: 40px; font-size: 15px; background: rgba(28, 37, 65, 0.96); border-color: rgba(56, 189, 248, 0.45); }
+  .sd-num-btn.deuce { width: 44px; height: 44px; font-size: 16px; background: rgba(245, 158, 11, 0.2); border-color: rgba(245, 158, 11, 0.7); color: #fde68a; }
+  .sd-num-btn.active {
+    background: linear-gradient(135deg, #0284c7, #2563eb) !important;
+    border-color: var(--gold) !important; color: #fff !important;
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.6);
+  }
+  .sd-num-btn.win-pt { border-color: rgba(250, 204, 21, 0.75); color: var(--gold); }
+  .sd-opts-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  }
+  .sd-deuce-toggle-btn {
+    padding: 5px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; cursor: pointer;
+    background: rgba(245, 158, 11, 0.18); color: #fde68a; border: 1px solid rgba(245, 158, 11, 0.6);
+  }
+  .sd-deuce-toggle-btn.active {
+    background: rgba(56, 189, 248, 0.22); color: #7dd3fc; border-color: var(--accent);
+  }
+  .sd-footer {
+    display: grid; grid-template-columns: 0.9fr 1fr 1.3fr; gap: 6px;
+  }
+  .sd-footer .action-btn { margin-bottom: 0; padding: 10px 6px; font-size: 12.5px; }
+
+  /* Player Search Share Row */
+  .ps-share-bar {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 6px 0 8px;
+  }
+  .ps-share-bar .action-btn { margin-bottom: 0; padding: 7px 8px; font-size: 11.5px; }
 
 </style>
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
@@ -1407,127 +1520,148 @@
 
   <!-- TAB 3: STATS & CHEMISTRY -->
   <section id="tab-stats" class="tab-panel">
+    <div class="setup-collapse-bar">
+      <button type="button" class="action-btn btn-secondary btn-small" id="btnStatsCollapseAll">▲ すべて折りたたむ</button>
+      <button type="button" class="action-btn btn-secondary btn-small" id="btnStatsExpandAll">▼ すべて展開する</button>
+    </div>
     <div class="seg-bar">
       <button class="seg-btn active" data-scope="current">今回の開催のみ</button>
       <button class="seg-btn" data-scope="all">全期間通算（履歴＋今回）</button>
     </div>
     <p class="note" id="statsScopeNote" style="margin-left:4px;"></p>
 
-    <div class="card-box" id="teamStatsCard" style="display:none; border-color: rgba(239,68,68,0.55);">
-      <h2><span>紅白戦 チーム総合成績</span><span class="mode-pill team">紅組 vs 白組</span></h2>
-      <div id="teamScoreboardWrap"></div>
-    </div>
-
-    <div class="card-box">
-      <h2>個人成績ランキング</h2>
-      <div class="filter-pills" id="playerSortFilter">
-        <button class="pill-btn active" data-psort="winrate">勝率順</button>
-        <button class="pill-btn rating-only" data-psort="rating">現在レート順</button>
-        <button class="pill-btn" data-psort="diff">得失点差順</button>
+    <details class="acc-card" id="teamStatsCard" open style="display:none; border-color: rgba(239,68,68,0.55);">
+      <summary>
+        <span>紅白戦 チーム総合成績</span>
+        <span class="acc-summary-right"><span class="mode-pill team">紅組 vs 白組</span></span>
+      </summary>
+      <div class="acc-body">
+        <div id="teamScoreboardWrap"></div>
       </div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>順位</th><th class="left">選手</th><th class="rating-only">現在レート</th><th>試合</th><th>勝-負</th><th>勝率</th><th>得失点</th></tr></thead>
-          <tbody id="playerStatsBody"></tbody>
-        </table>
-      </div>
-    </div>
+    </details>
 
-    <!-- Rating Trend Chart -->
-    <div class="card-box rating-only" id="ratingChartCard">
-      <h2>個人レート推移グラフ</h2>
-      <div class="form-row" style="align-items:center;margin-bottom:8px;">
-        <div id="chartPlayerPickerWrap" style="min-width:0;"><select id="selChartPlayer" style="display:none;"></select></div>
-        <div class="mini-seg" style="justify-self:end;">
-          <button class="mini-seg-btn active" data-chartmode="session">開催ごと</button>
-          <button class="mini-seg-btn" data-chartmode="match">試合ごと</button>
+    <details class="acc-card" open>
+      <summary><span>個人成績ランキング</span></summary>
+      <div class="acc-body">
+        <div class="filter-pills" id="playerSortFilter">
+          <button class="pill-btn active" data-psort="winrate">勝率順</button>
+          <button class="pill-btn rating-only" data-psort="rating">現在レート順</button>
+          <button class="pill-btn" data-psort="diff">得失点差順</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>順位</th><th class="left">選手</th><th class="rating-only">現在レート</th><th>試合</th><th>勝-負</th><th>勝率</th><th>得失点</th></tr></thead>
+            <tbody id="playerStatsBody"></tbody>
+          </table>
         </div>
       </div>
-      <div class="chart-canvas-wrap">
-        <canvas id="ratingChartCanvas" width="700" height="270"></canvas>
+    </details>
+
+    <!-- Rating Trend Chart -->
+    <details class="acc-card rating-only" id="ratingChartCard">
+      <summary><span>個人レート推移グラフ</span></summary>
+      <div class="acc-body">
+        <div class="form-row" style="align-items:center;margin-bottom:8px;">
+          <div id="chartPlayerPickerWrap" style="min-width:0;"><select id="selChartPlayer" style="display:none;"></select></div>
+          <div class="mini-seg" style="justify-self:end;">
+            <button class="mini-seg-btn active" data-chartmode="session">開催ごと</button>
+            <button class="mini-seg-btn" data-chartmode="match">試合ごと</button>
+          </div>
+        </div>
+        <div class="chart-canvas-wrap">
+          <canvas id="ratingChartCanvas" width="700" height="270"></canvas>
+        </div>
+        <div class="summary-grid" id="ratingChartStats" style="margin-bottom:0;"></div>
       </div>
-      <div class="summary-grid" id="ratingChartStats" style="margin-bottom:0;"></div>
-    </div>
+    </details>
 
     <!-- Achievement Badges & Nemesis Data -->
-    <div class="card-box" id="badgesNemesesCard" style="border-color: rgba(250, 204, 21, 0.45);">
-      <h2>🏆 実績バッジ ＆ 😈 天敵データ</h2>
-      <div class="badge-grid" id="badgesGrid"></div>
-      <h3 style="margin-top:8px;">😈 天敵（相性の悪い対戦相手）</h3>
-      <div class="nemesis-list" id="nemesesList"></div>
-    </div>
+    <details class="acc-card" id="badgesNemesesCard" style="border-color: rgba(250, 204, 21, 0.45);">
+      <summary><span>🏆 実績バッジ ＆ 😈 天敵データ</span></summary>
+      <div class="acc-body">
+        <div class="badge-grid" id="badgesGrid"></div>
+        <h3 style="margin-top:8px;">😈 天敵（相性の悪い対戦相手）</h3>
+        <div class="nemesis-list" id="nemesesList"></div>
+      </div>
+    </details>
 
     <!-- Career / Session Records & Win Streaks -->
-    <div class="card-box" id="recordsCard">
-      <h2>通算レコード・連勝記録</h2>
-      <div class="summary-grid" id="recordsHighlights"></div>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th class="left">選手</th>
-              <th>参加回</th>
-              <th>最長連勝</th>
-              <th>現在連勝</th>
-              <th>番狂わせ</th>
-              <th class="rating-only">最高R</th>
-            </tr>
-          </thead>
-          <tbody id="recordsTableBody"></tbody>
-        </table>
+    <details class="acc-card" id="recordsCard">
+      <summary><span>通算レコード・連勝記録</span></summary>
+      <div class="acc-body">
+        <div class="summary-grid" id="recordsHighlights"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="left">選手</th>
+                <th>参加回</th>
+                <th>最長連勝</th>
+                <th>現在連勝</th>
+                <th>番狂わせ</th>
+                <th class="rating-only">最高R</th>
+              </tr>
+            </thead>
+            <tbody id="recordsTableBody"></tbody>
+          </table>
+        </div>
       </div>
-    </div>
+    </details>
 
     <!-- Player Affinity & Individual Export -->
-    <div class="card-box">
-      <h2>選手別 ペア・対戦相性＆個人カルテ出力</h2>
-      <div class="form-group" id="affinityPlayerPickerWrap"><select id="selAffinityPlayer" style="display:none;"></select></div>
-      <div class="btn-row" style="margin-bottom:10px;">
-        <button class="action-btn btn-emerald btn-small" id="btnExportPlayerCardPng">🖼️ 個人戦績カード(PNG)</button>
-        <button class="action-btn btn-secondary btn-small" id="btnCopyPlayerStatsText">📋 戦績テキストコピー</button>
-        <button class="action-btn btn-primary btn-small" id="btnDownloadPlayerCsv">📥 個人試合ログ(CSV)</button>
+    <details class="acc-card">
+      <summary><span>選手別 ペア・対戦相性＆個人カルテ出力</span></summary>
+      <div class="acc-body">
+        <div class="form-group" id="affinityPlayerPickerWrap"><select id="selAffinityPlayer" style="display:none;"></select></div>
+        <div class="btn-row" style="margin-bottom:10px;">
+          <button class="action-btn btn-emerald btn-small" id="btnExportPlayerCardPng">🖼️ 個人戦績カード(PNG)</button>
+          <button class="action-btn btn-secondary btn-small" id="btnCopyPlayerStatsText">📋 戦績テキストコピー</button>
+          <button class="action-btn btn-primary btn-small" id="btnDownloadPlayerCsv">📥 個人試合ログ(CSV)</button>
+        </div>
+        <div class="img-preview-wrap" id="playerCardPreviewWrap" style="margin-bottom:12px;">
+          <p class="note" style="margin-bottom:6px;">個人戦績カード（長押しでも保存できます）</p>
+          <img id="playerCardPreviewImg" alt="個人戦績カード">
+        </div>
+        <h3>パートナー別相性</h3>
+        <div class="table-wrap"><table><thead><tr><th class="left">パートナー</th><th>試合</th><th>勝-負</th><th>勝率</th><th>得失点</th><th>平均差</th></tr></thead><tbody id="affinityPartnerBody"></tbody></table></div>
+        <h3>対戦相手別相性</h3>
+        <div class="table-wrap"><table><thead><tr><th class="left">対戦相手</th><th>試合</th><th>勝-負</th><th>勝率</th><th>得失点</th><th>平均差</th></tr></thead><tbody id="affinityOppBody"></tbody></table></div>
       </div>
-      <div class="img-preview-wrap" id="playerCardPreviewWrap" style="margin-bottom:12px;">
-        <p class="note" style="margin-bottom:6px;">個人戦績カード（長押しでも保存できます）</p>
-        <img id="playerCardPreviewImg" alt="個人戦績カード">
-      </div>
-      <h3>パートナー別相性</h3>
-      <div class="table-wrap"><table><thead><tr><th class="left">パートナー</th><th>試合</th><th>勝-負</th><th>勝率</th><th>得失点</th><th>平均差</th></tr></thead><tbody id="affinityPartnerBody"></tbody></table></div>
-      <h3>対戦相手別相性</h3>
-      <div class="table-wrap"><table><thead><tr><th class="left">対戦相手</th><th>試合</th><th>勝-負</th><th>勝率</th><th>得失点</th><th>平均差</th></tr></thead><tbody id="affinityOppBody"></tbody></table></div>
-    </div>
+    </details>
 
     <!-- Pair Stats & Pair Export -->
-    <div class="card-box">
-      <h2>ペア別成績ランキング＆過去成績出力</h2>
-      <div class="pair-filter-row" id="pairPlayerFilterPickerWrap">
-        <select id="selPairPlayerFilter" style="display:none;">
-          <option value="">すべての選手（ペア絞り込みなし）</option>
-        </select>
+    <details class="acc-card">
+      <summary><span>ペア別成績ランキング＆過去成績出力</span></summary>
+      <div class="acc-body">
+        <div class="pair-filter-row" id="pairPlayerFilterPickerWrap">
+          <select id="selPairPlayerFilter" style="display:none;">
+            <option value="">すべての選手（ペア絞り込みなし）</option>
+          </select>
+        </div>
+        <div class="filter-pills" id="pairMinFilter">
+          <button class="pill-btn active" data-min="1">全ペア (1試合〜)</button>
+          <button class="pill-btn" data-min="2">2試合以上</button>
+          <button class="pill-btn" data-min="3">3試合以上</button>
+          <button class="pill-btn" data-min="5">5試合以上</button>
+        </div>
+        <div class="filter-pills" id="pairSortFilter">
+          <button class="pill-btn active" data-pairsort="winrate">勝率順</button>
+          <button class="pill-btn" data-pairsort="games">試合数順</button>
+          <button class="pill-btn" data-pairsort="avgdiff">平均点差順</button>
+          <button class="pill-btn rating-only" data-pairsort="rating">ペアR計順</button>
+        </div>
+        <div class="btn-row" style="margin-bottom:10px;">
+          <button class="action-btn btn-gold btn-small" id="btnExportPairPng">🖼️ ペア成績画像(PNG)</button>
+          <button class="action-btn btn-secondary btn-small" id="btnCopyPairText">📋 ペア成績コピー</button>
+          <button class="action-btn btn-primary btn-small" id="btnDownloadPairCsv">📥 ペア成績(CSV)</button>
+        </div>
+        <div class="img-preview-wrap" id="pairStatsPreviewWrap" style="margin-bottom:12px;">
+          <p class="note" style="margin-bottom:6px;">ペア成績ランキング画像（長押しでも保存できます）</p>
+          <img id="pairStatsPreviewImg" alt="ペア成績ランキング画像">
+        </div>
+        <div class="table-wrap"><table><thead><tr><th>順位</th><th class="left">ペア</th><th class="rating-only">ペアR計</th><th>試合</th><th>勝-負</th><th>勝率</th><th>得失点</th><th>平均差</th></tr></thead><tbody id="pairStatsBody"></tbody></table></div>
       </div>
-      <div class="filter-pills" id="pairMinFilter">
-        <button class="pill-btn active" data-min="1">全ペア (1試合〜)</button>
-        <button class="pill-btn" data-min="2">2試合以上</button>
-        <button class="pill-btn" data-min="3">3試合以上</button>
-        <button class="pill-btn" data-min="5">5試合以上</button>
-      </div>
-      <div class="filter-pills" id="pairSortFilter">
-        <button class="pill-btn active" data-pairsort="winrate">勝率順</button>
-        <button class="pill-btn" data-pairsort="games">試合数順</button>
-        <button class="pill-btn" data-pairsort="avgdiff">平均点差順</button>
-        <button class="pill-btn rating-only" data-pairsort="rating">ペアR計順</button>
-      </div>
-      <div class="btn-row" style="margin-bottom:10px;">
-        <button class="action-btn btn-gold btn-small" id="btnExportPairPng">🖼️ ペア成績画像(PNG)</button>
-        <button class="action-btn btn-secondary btn-small" id="btnCopyPairText">📋 ペア成績コピー</button>
-        <button class="action-btn btn-primary btn-small" id="btnDownloadPairCsv">📥 ペア成績(CSV)</button>
-      </div>
-      <div class="img-preview-wrap" id="pairStatsPreviewWrap" style="margin-bottom:12px;">
-        <p class="note" style="margin-bottom:6px;">ペア成績ランキング画像（長押しでも保存できます）</p>
-        <img id="pairStatsPreviewImg" alt="ペア成績ランキング画像">
-      </div>
-      <div class="table-wrap"><table><thead><tr><th>順位</th><th class="left">ペア</th><th class="rating-only">ペアR計</th><th>試合</th><th>勝-負</th><th>勝率</th><th>得失点</th><th>平均差</th></tr></thead><tbody id="pairStatsBody"></tbody></table></div>
-    </div>
+    </details>
   </section>
 
   <!-- TAB 4: HISTORY -->
@@ -1972,6 +2106,42 @@
     </div>
     <button type="button" class="pp-clear-btn" id="btnPlayerPickerClear" style="display:none;">選択なしに戻す</button>
     <div class="pp-grid" id="playerPickerGrid"></div>
+  </div>
+</div>
+
+<!-- Circular Score Dial Modal -->
+<div class="modal-backdrop" id="scoreDialModal" style="z-index:620;">
+  <div class="sd-modal-dialog">
+    <div class="sd-header">
+      <h3 class="sd-title" id="sdModalTitle">スコア入力</h3>
+      <button type="button" class="pp-close-btn" id="btnCloseScoreDial">×</button>
+    </div>
+    <div class="sd-sides-bar">
+      <button type="button" class="sd-side-tab" id="sdTabP1">
+        <div class="sd-side-name" id="sdNameP1">ペア1</div>
+        <div class="sd-side-val" id="sdValP1">-</div>
+      </button>
+      <span class="sd-vs">VS</span>
+      <button type="button" class="sd-side-tab" id="sdTabP2">
+        <div class="sd-side-name" id="sdNameP2">ペア2</div>
+        <div class="sd-side-val" id="sdValP2">-</div>
+      </button>
+    </div>
+    <div class="sd-dial-wrap">
+      <div class="sd-dial-stage" id="sdDialStage"></div>
+    </div>
+    <div class="sd-opts-row">
+      <button type="button" class="sd-deuce-toggle-btn" id="btnSdToggleDeuce" style="display:none;">🔥 延長(22〜30)</button>
+      <label class="inline-chk" style="font-size:11.5px;margin-left:auto;">
+        <input type="checkbox" id="chkSdAutoCommit" checked>
+        <span>両方入力で自動確定</span>
+      </label>
+    </div>
+    <div class="sd-footer">
+      <button type="button" class="action-btn btn-danger" id="btnSdClear">クリア</button>
+      <button type="button" class="action-btn btn-secondary" id="btnSdCancel">キャンセル</button>
+      <button type="button" class="action-btn btn-green" id="btnSdCommit">✓ 確定</button>
+    </div>
   </div>
 </div>
 
@@ -3454,7 +3624,7 @@ function createMatchCard(r, cIdx, m) {
       <div class="score-controls">
         <button class="btn-quick ${isDeuceSituation ? 'deuce-quick' : ''}" data-setpts="${id}" data-side="s1" data-val="${quick1}">${quick1}</button>
         <button class="btn-step" data-step="${id}" data-side="s1" data-delta="-1">−</button>
-        <input class="score-input" type="number" inputmode="numeric" min="0" max="99" value="${sc.s1}" data-input="${id}" data-side="s1" placeholder="-">
+        <input class="score-input" type="text" readonly inputmode="none" value="${sc.s1}" data-input="${id}" data-side="s1" placeholder="-" title="タップして円型スコアダイヤルで入力">
         <button class="btn-step" data-step="${id}" data-side="s1" data-delta="1">＋</button>
       </div>
     </div>
@@ -3463,7 +3633,7 @@ function createMatchCard(r, cIdx, m) {
       <div class="score-controls">
         <button class="btn-quick ${isDeuceSituation ? 'deuce-quick' : ''}" data-setpts="${id}" data-side="s2" data-val="${quick2}">${quick2}</button>
         <button class="btn-step" data-step="${id}" data-side="s2" data-delta="-1">−</button>
-        <input class="score-input" type="number" inputmode="numeric" min="0" max="99" value="${sc.s2}" data-input="${id}" data-side="s2" placeholder="-">
+        <input class="score-input" type="text" readonly inputmode="none" value="${sc.s2}" data-input="${id}" data-side="s2" placeholder="-" title="タップして円型スコアダイヤルで入力">
         <button class="btn-step" data-step="${id}" data-side="s2" data-delta="1">＋</button>
       </div>
     </div>`;
@@ -3512,12 +3682,10 @@ function createMatchCard(r, cIdx, m) {
     };
   });
   card.querySelectorAll("[data-input]").forEach(inp => {
-    inp.onchange = () => {
-      pushUndo(`第${r}R スコア入力`);
-      if (!cur().scores[id]) cur().scores[id] = { s1: "", s2: "" };
-      const v = inp.value.trim();
-      cur().scores[id][inp.dataset.side] = v === "" ? "" : String(Math.max(0, Math.min(99, parseInt(v, 10) || 0)));
-      saveState(); updateUIKeepScroll();
+    inp.onclick = (e) => {
+      e.preventDefault();
+      inp.blur();
+      openScoreDialModal(r, cIdx, inp.dataset.side);
     };
   });
   return card;
@@ -5321,10 +5489,7 @@ document.getElementById("btnExportPlayerCardPng").onclick = () => {
     const url = generatePlayerCardImage(selectedAffinityPlayer);
     document.getElementById("playerCardPreviewImg").src = url;
     document.getElementById("playerCardPreviewWrap").style.display = "block";
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `matchflow_player_${selectedAffinityPlayer}_${statsScope}_${todayStr()}.png`;
-    a.click();
+    downloadDataUrlAsPng(url, `matchflow_player_${selectedAffinityPlayer}_${statsScope}_${todayStr()}.png`);
     showToast(`${selectedAffinityPlayer} の個人戦績カードを作成しました！`);
   } catch (e) { alert(e.message); }
 };
@@ -5471,10 +5636,7 @@ document.getElementById("btnExportPairPng").onclick = () => {
     const url = generatePairStatsImage();
     document.getElementById("pairStatsPreviewImg").src = url;
     document.getElementById("pairStatsPreviewWrap").style.display = "block";
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `matchflow_pairs_${statsScope}_min${pairMinGames}_${todayStr()}.png`;
-    a.click();
+    downloadDataUrlAsPng(url, `matchflow_pairs_${statsScope}_min${pairMinGames}_${todayStr()}.png`);
     showToast("ペア成績ランキング画像を作成しました！");
   } catch (e) { alert(e.message); }
 };
@@ -6582,15 +6744,51 @@ function generateResultReportImages() {
 function generateScheduleImage() {
   const courts = cur().config.courts, numCourts = courts.length, hasRest = cur().schedule.some(it => it.rest && it.rest.length > 0);
   const isNum = isCurNumberMode(), isTeam = isCurTeamMode(), showCh = !!appState.showChallenge && !isNum;
-  const padX = 48, colRoundW = 148, colCourtW = numCourts <= 2 ? 520 : (numCourts <= 4 ? 440 : 390), colRestW = hasRest ? 320 : 0;
-  const tableW = colRoundW + numCourts * colCourtW + colRestW, W = tableW + padX * 2, fontBase = '"Hiragino Kaku Gothic ProN", "Noto Sans JP", Meiryo, sans-serif';
-  const mCtx = document.createElement("canvas").getContext("2d"); mCtx.font = `700 24px ${fontBase}`;
+  const redList = isTeam ? (cur().config.teams?.red || []) : [];
+  const whiteList = isTeam ? (cur().config.teams?.white || []) : [];
+  const redSet = new Set(redList);
+
+  const padX = 48, colRoundW = 136;
+  const colCourtW = isTeam
+    ? (numCourts <= 2 ? 480 : (numCourts <= 4 ? 420 : 370))
+    : (numCourts <= 2 ? 520 : (numCourts <= 4 ? 440 : 390));
+  const colRestW = hasRest ? (isTeam ? 340 : 320) : 0;
+  const tableW = colRoundW + numCourts * colCourtW + colRestW, W = tableW + padX * 2;
+  const fontBase = '"Hiragino Kaku Gothic ProN", "Noto Sans JP", Meiryo, sans-serif';
+  const mCtx = document.createElement("canvas").getContext("2d");
+
+  // Team roster banner layout (for Red vs White mode)
+  let teamBannerH = 0, redRosterLines = [], whiteRosterLines = [];
+  const rosterBoxW = (tableW - 20) / 2;
+  if (isTeam) {
+    mCtx.font = `700 21px ${fontBase}`;
+    redRosterLines = wrapTextLines(mCtx, redList.join("・") || "なし", rosterBoxW - 36);
+    whiteRosterLines = wrapTextLines(mCtx, whiteList.join("・") || "なし", rosterBoxW - 36);
+    const maxLines = Math.max(1, redRosterLines.length, whiteRosterLines.length);
+    teamBannerH = 54 + maxLines * 29 + 18;
+  }
+
+  mCtx.font = `700 22px ${fontBase}`;
   const rowHeights = cur().schedule.map(it => {
-    let h = showCh && it.matches.some(m => getChallengeInfo(m.p1, m.p2)) ? 94 : 78;
-    if (hasRest && it.rest && it.rest.length) h = Math.max(h, wrapTextLines(mCtx, it.rest.join("・"), colRestW - 28).length * 32 + 26);
+    const hasCh = showCh && it.matches.some(m => getChallengeInfo(m.p1, m.p2));
+    let h = isTeam ? (hasCh ? 128 : 108) : (hasCh ? 94 : 78);
+    if (hasRest && it.rest && it.rest.length) {
+      if (isTeam) {
+        const rRest = it.rest.filter(p => redSet.has(p));
+        const wRest = it.rest.filter(p => !redSet.has(p));
+        const rLines = rRest.length ? wrapTextLines(mCtx, `紅：${rRest.join("・")}`, colRestW - 24) : [];
+        const wLines = wRest.length ? wrapTextLines(mCtx, `白：${wRest.join("・")}`, colRestW - 24) : [];
+        const totalL = Math.max(1, rLines.length + wLines.length);
+        h = Math.max(h, totalL * 29 + 26);
+      } else {
+        h = Math.max(h, wrapTextLines(mCtx, it.rest.join("・"), colRestW - 28).length * 32 + 26);
+      }
+    }
     return h;
   });
-  const headerH = 186, thH = 68, bodyH = rowHeights.reduce((a, b) => a + b, 0), H = headerH + thH + bodyH + 54;
+
+  const headerH = isTeam ? (172 + teamBannerH + 20) : 186;
+  const thH = 68, bodyH = rowHeights.reduce((a, b) => a + b, 0), H = headerH + thH + bodyH + 54;
   const canvas = document.createElement("canvas"); canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext("2d"); drawLightBackground(ctx, W, H);
 
@@ -6600,11 +6798,44 @@ function generateScheduleImage() {
   ctx.fillText(`${cur().config.title}（全${cur().schedule.length}R）${mTag}`, padX, 54);
   ctx.font = `700 23px ${fontBase}`; ctx.fillStyle = "#cbd5e1";
   const pSummary = isNum ? `1番〜${cur().config.players.length}番` : cur().config.players.join("、");
-  let metaTxt = `${cur().date} ｜ ${getCurMatchPts()}点マッチ ｜ 参加(${cur().config.players.length}名)：${pSummary}`;
+  let metaTxt = isTeam
+    ? `${cur().date} ｜ ${getCurMatchPts()}点マッチ ｜ 紅組 ${redList.length}名 vs 白組 ${whiteList.length}名`
+    : `${cur().date} ｜ ${getCurMatchPts()}点マッチ ｜ 参加(${cur().config.players.length}名)：${pSummary}`;
   if (ctx.measureText(metaTxt).width > tableW - 140) metaTxt = `${cur().date} ｜ ${getCurMatchPts()}点マッチ ｜ 参加 ${cur().config.players.length}名`;
   ctx.fillText(metaTxt, padX, 106);
   ctx.textAlign = "right"; ctx.font = `900 24px ${fontBase}`; ctx.fillStyle = "#34d399";
   ctx.fillText("🏸 MatchFlow", W - padX, 54);
+
+  // Team Roster Boxes (Red vs White)
+  if (isTeam) {
+    const by = 170;
+    // Red box
+    drawRoundedRect(ctx, padX, by, rosterBoxW, teamBannerH, 12);
+    ctx.fillStyle = "#fef2f2"; ctx.fill();
+    ctx.strokeStyle = "#dc2626"; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.fillStyle = "#dc2626";
+    drawRoundedRect(ctx, padX + 14, by + 12, 168, 30, 7);
+    ctx.fill();
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.font = `900 18px ${fontBase}`; ctx.fillStyle = "#ffffff";
+    ctx.fillText(`🔴 紅組（${redList.length}名）`, padX + 14 + 84, by + 27);
+    ctx.textAlign = "left"; ctx.font = `700 21px ${fontBase}`; ctx.fillStyle = "#7f1d1d";
+    redRosterLines.forEach((ln, i) => ctx.fillText(ln, padX + 18, by + 62 + i * 29));
+
+    // White box
+    const wx = padX + rosterBoxW + 20;
+    drawRoundedRect(ctx, wx, by, rosterBoxW, teamBannerH, 12);
+    ctx.fillStyle = "#f1f5f9"; ctx.fill();
+    ctx.strokeStyle = "#475569"; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.fillStyle = "#334155";
+    drawRoundedRect(ctx, wx + 14, by + 12, 168, 30, 7);
+    ctx.fill();
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.font = `900 18px ${fontBase}`; ctx.fillStyle = "#ffffff";
+    ctx.fillText(`⚪ 白組（${whiteList.length}名）`, wx + 14 + 84, by + 27);
+    ctx.textAlign = "left"; ctx.font = `700 21px ${fontBase}`; ctx.fillStyle = "#0f172a";
+    whiteRosterLines.forEach((ln, i) => ctx.fillText(ln, wx + 18, by + 62 + i * 29));
+  }
 
   const tX = padX, tY = headerH, tH = thH + bodyH;
   ctx.fillStyle = "#ffffff"; ctx.fillRect(tX, tY, tableW, tH);
@@ -6618,23 +6849,74 @@ function generateScheduleImage() {
   let curY = tY + thH;
   cur().schedule.forEach((item, idx) => {
     const rH = rowHeights[idx];
-    if (idx % 2 === 1) { ctx.fillStyle = "#f1f5f9"; ctx.fillRect(tX, curY, tableW, rH); }
+    if (idx % 2 === 1) { ctx.fillStyle = "#f8fafc"; ctx.fillRect(tX, curY, tableW, rH); }
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.font = `900 28px ${fontBase}`; ctx.fillStyle = "#0284c7";
     ctx.fillText(`R${item.r}`, tX + colRoundW / 2, curY + rH / 2);
 
     const placedCols = new Set();
     item.matches.forEach(m => {
       const cIdx = courts.indexOf(m.court); if (cIdx < 0) return; placedCols.add(cIdx);
-      const cx = colXs[1 + cIdx] + colCourtW / 2, ch = showCh ? getChallengeInfo(m.p1, m.p2) : null;
-      const cy = ch ? (curY + rH / 2 - 13) : (curY + rH / 2);
-      const txt = `${isTeam ? "[紅]" : ""}${m.p1[0]}・${m.p1[1]}  vs  ${isTeam ? "[白]" : ""}${m.p2[0]}・${m.p2[1]}`;
-      let fs = isNum ? 34 : 28; ctx.font = `800 ${fs}px ${fontBase}`;
-      while (ctx.measureText(txt).width > colCourtW - 28 && fs > 17) { fs--; ctx.font = `800 ${fs}px ${fontBase}`; }
-      ctx.fillStyle = "#0f172a"; ctx.fillText(txt, cx, cy);
-      if (ch) {
-        ctx.font = `italic 900 16px ${fontBase}`;
-        ctx.fillStyle = ch.level === 3 ? "#e11d48" : (ch.level === 2 ? "#d97706" : "#0284c7");
-        ctx.fillText(`${ch.label} ${ch.stars}`, cx, curY + rH - 18);
+      const cellX = colXs[1 + cIdx], cx = cellX + colCourtW / 2;
+      const ch = showCh ? getChallengeInfo(m.p1, m.p2) : null;
+
+      if (isTeam) {
+        // 2-row color-coded Red vs White bands
+        const innerPad = 12, bandW = colCourtW - innerPad * 2, bandH = 36;
+        const blockH = bandH * 2 + 18 + (ch ? 18 : 0);
+        const startY = curY + (rH - blockH) / 2;
+
+        // Red band (top)
+        drawRoundedRect(ctx, cellX + innerPad, startY, bandW, bandH, 7);
+        ctx.fillStyle = "#fee2e2"; ctx.fill();
+        ctx.strokeStyle = "#fca5a5"; ctx.lineWidth = 1.5; ctx.stroke();
+        drawRoundedRect(ctx, cellX + innerPad + 6, startY + 5, 34, 26, 5);
+        ctx.fillStyle = "#dc2626"; ctx.fill();
+        ctx.textAlign = "center"; ctx.font = `900 16px ${fontBase}`; ctx.fillStyle = "#ffffff";
+        ctx.fillText("紅", cellX + innerPad + 23, startY + bandH / 2);
+
+        const redPairTxt = `${m.p1[0]}・${m.p1[1]}`;
+        let fsR = 23; ctx.font = `800 ${fsR}px ${fontBase}`;
+        while (ctx.measureText(redPairTxt).width > bandW - 56 && fsR > 15) { fsR--; ctx.font = `800 ${fsR}px ${fontBase}`; }
+        ctx.fillStyle = "#7f1d1d";
+        ctx.fillText(redPairTxt, cellX + innerPad + 42 + (bandW - 48) / 2, startY + bandH / 2);
+
+        // small VS divider
+        ctx.font = `900 13px ${fontBase}`; ctx.fillStyle = "#d97706";
+        ctx.fillText("VS", cx, startY + bandH + 9);
+
+        // White band (bottom)
+        const wy = startY + bandH + 18;
+        drawRoundedRect(ctx, cellX + innerPad, wy, bandW, bandH, 7);
+        ctx.fillStyle = "#f1f5f9"; ctx.fill();
+        ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 1.5; ctx.stroke();
+        drawRoundedRect(ctx, cellX + innerPad + 6, wy + 5, 34, 26, 5);
+        ctx.fillStyle = "#334155"; ctx.fill();
+        ctx.textAlign = "center"; ctx.font = `900 16px ${fontBase}`; ctx.fillStyle = "#ffffff";
+        ctx.fillText("白", cellX + innerPad + 23, wy + bandH / 2);
+
+        const whitePairTxt = `${m.p2[0]}・${m.p2[1]}`;
+        let fsW = 23; ctx.font = `800 ${fsW}px ${fontBase}`;
+        while (ctx.measureText(whitePairTxt).width > bandW - 56 && fsW > 15) { fsW--; ctx.font = `800 ${fsW}px ${fontBase}`; }
+        ctx.fillStyle = "#0f172a";
+        ctx.fillText(whitePairTxt, cellX + innerPad + 42 + (bandW - 48) / 2, wy + bandH / 2);
+
+        if (ch) {
+          ctx.font = `italic 900 15px ${fontBase}`;
+          ctx.fillStyle = ch.level === 3 ? "#e11d48" : (ch.level === 2 ? "#d97706" : "#0284c7");
+          ctx.fillText(`${ch.label} ${ch.stars}`, cx, wy + bandH + 12);
+        }
+      } else {
+        const cy = ch ? (curY + rH / 2 - 13) : (curY + rH / 2);
+        const txt = `${m.p1[0]}・${m.p1[1]}  vs  ${m.p2[0]}・${m.p2[1]}`;
+        let fs = isNum ? 34 : 28; ctx.font = `800 ${fs}px ${fontBase}`;
+        while (ctx.measureText(txt).width > colCourtW - 28 && fs > 17) { fs--; ctx.font = `800 ${fs}px ${fontBase}`; }
+        ctx.fillStyle = "#0f172a"; ctx.fillText(txt, cx, cy);
+        if (ch) {
+          ctx.font = `italic 900 16px ${fontBase}`;
+          ctx.fillStyle = ch.level === 3 ? "#e11d48" : (ch.level === 2 ? "#d97706" : "#0284c7");
+          ctx.fillText(`${ch.label} ${ch.stars}`, cx, curY + rH - 18);
+        }
       }
     });
     for (let c = 0; c < numCourts; c++) if (!placedCols.has(c)) {
@@ -6643,10 +6925,24 @@ function generateScheduleImage() {
     }
     if (hasRest) {
       const rx = colXs[1 + numCourts] + colRestW / 2;
-      const lines = wrapTextLines(ctx, (item.rest && item.rest.length) ? item.rest.join("・") : "なし", colRestW - 28);
-      ctx.font = `700 24px ${fontBase}`; ctx.fillStyle = "#475569";
-      const sy = curY + rH / 2 - ((lines.length - 1) * 32) / 2;
-      lines.forEach((ln, li) => ctx.fillText(ln, rx, sy + li * 32));
+      if (isTeam && item.rest && item.rest.length) {
+        const rRest = item.rest.filter(p => redSet.has(p));
+        const wRest = item.rest.filter(p => !redSet.has(p));
+        ctx.font = `700 22px ${fontBase}`;
+        const rLines = rRest.length ? wrapTextLines(ctx, `紅：${rRest.join("・")}`, colRestW - 24).map(t => ({ t, c: "#b91c1c" })) : [];
+        const wLines = wRest.length ? wrapTextLines(ctx, `白：${wRest.join("・")}`, colRestW - 24).map(t => ({ t, c: "#334155" })) : [];
+        const allLines = [...rLines, ...wLines];
+        const sy = curY + rH / 2 - ((allLines.length - 1) * 29) / 2;
+        allLines.forEach((obj, li) => {
+          ctx.fillStyle = obj.c;
+          ctx.fillText(obj.t, rx, sy + li * 29);
+        });
+      } else {
+        const lines = wrapTextLines(ctx, (item.rest && item.rest.length) ? item.rest.join("・") : "なし", colRestW - 28);
+        ctx.font = `700 24px ${fontBase}`; ctx.fillStyle = "#475569";
+        const sy = curY + rH / 2 - ((lines.length - 1) * 32) / 2;
+        lines.forEach((ln, li) => ctx.fillText(ln, rx, sy + li * 32));
+      }
     }
     ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(tX, curY); ctx.lineTo(tX + tableW, curY); ctx.stroke();
@@ -6692,10 +6988,7 @@ document.getElementById("btnSaveReportImage").onclick = () => {
       dlBtn.style.marginBottom = "4px";
       dlBtn.textContent = "📥 縦長レポート画像（PNG）をダウンロード";
       dlBtn.onclick = () => {
-        const a = document.createElement("a");
-        a.href = pg.dataUrl;
-        a.download = `matchflow_report_${dateTag}_full.png`;
-        a.click();
+        downloadDataUrlAsPng(pg.dataUrl, `matchflow_report_${dateTag}_full.png`);
         showToast("縦長レポート画像を保存しました！");
       };
       listEl.appendChild(dlBtn);
@@ -6711,21 +7004,33 @@ document.getElementById("btnSaveReportImage").onclick = () => {
 
     document.getElementById("reportImgSummaryNote").textContent = `全 ${pages.length}枚の結果レポート画像を作成しました（長押し・個別ボタンで保存可能）`;
     if (pages.length > 1) {
+      const multiBar = document.createElement("div");
+      multiBar.className = "btn-row";
+      multiBar.style.marginBottom = "4px";
+
       const allBtn = document.createElement("button");
+      allBtn.type = "button";
       allBtn.className = "action-btn btn-primary btn-small";
-      allBtn.textContent = `📥 全 ${pages.length}枚をまとめてダウンロード`;
+      allBtn.textContent = `📥 全 ${pages.length}枚を順番に保存`;
       allBtn.onclick = () => {
-        pages.forEach((pg, idx) => {
-          setTimeout(() => {
-            const a = document.createElement("a");
-            a.href = pg.dataUrl;
-            a.download = `matchflow_report_${dateTag}_p${idx + 1}.png`;
-            a.click();
-          }, idx * 250);
-        });
-        showToast(`全 ${pages.length}枚の保存を開始しました`);
+        downloadMultipleDataUrlsSequentially(
+          pages.map((pg, idx) => ({ dataUrl: pg.dataUrl, filename: `matchflow_report_${dateTag}_p${idx + 1}.png` }))
+        );
       };
-      listEl.appendChild(allBtn);
+      multiBar.appendChild(allBtn);
+
+      const shareBtn = document.createElement("button");
+      shareBtn.type = "button";
+      shareBtn.className = "action-btn btn-emerald btn-small";
+      shareBtn.textContent = `📤 共有シートで全${pages.length}枚送る`;
+      shareBtn.onclick = () => {
+        shareDataUrlsViaWebShare(
+          pages.map((pg, idx) => ({ dataUrl: pg.dataUrl, filename: `matchflow_report_${dateTag}_p${idx + 1}.png` })),
+          `${cur().config.title} 結果レポート`
+        );
+      };
+      multiBar.appendChild(shareBtn);
+      listEl.appendChild(multiBar);
     }
 
     pages.forEach((pg, idx) => {
@@ -6738,10 +7043,8 @@ document.getElementById("btnSaveReportImage").onclick = () => {
         </div>
         <img src="${pg.dataUrl}" alt="${pg.title}">`;
       wrap.querySelector(`[data-dlpg="${idx}"]`).onclick = () => {
-        const a = document.createElement("a");
-        a.href = pg.dataUrl;
-        a.download = `matchflow_report_${dateTag}_p${idx + 1}.png`;
-        a.click();
+        downloadDataUrlAsPng(pg.dataUrl, `matchflow_report_${dateTag}_p${idx + 1}.png`);
+        showToast(`${idx + 1}枚目を保存しました`);
       };
       listEl.appendChild(wrap);
     });
@@ -6754,17 +7057,34 @@ document.getElementById("chkChallengeEffect").onchange = (e) => { appState.showC
 document.getElementById("btnSaveImage").onclick = () => {
   const url = generateScheduleImage();
   document.getElementById("scheduleImgPreview").src = url; document.getElementById("imgPreviewWrap").style.display = "block";
-  const a = document.createElement("a"); a.href = url; a.download = `matchflow_schedule_${cur().date || todayStr()}.png`; a.click();
+  downloadDataUrlAsPng(url, `matchflow_schedule_${cur().date || todayStr()}.png`);
   showToast("対戦表画像を作成しました！");
 };
 
 function buildScheduleShareText() {
   const isTeam = isCurTeamMode();
   const lines = [`【${cur().config.title}】${cur().date}（${getCurMatchPts()}点マッチ）`, ""];
+  const redList = isTeam ? (cur().config.teams?.red || []) : [];
+  const whiteList = isTeam ? (cur().config.teams?.white || []) : [];
+  const redSet = new Set(redList);
+  if (isTeam) {
+    lines.push(`■ 紅組メンバー（${redList.length}名）：${redList.join("・")}`);
+    lines.push(`■ 白組メンバー（${whiteList.length}名）：${whiteList.join("・")}`);
+    lines.push("");
+  }
   cur().schedule.forEach(item => {
     lines.push(`■ 第${item.r}ラウンド`);
     item.matches.forEach(m => lines.push(`  ${m.court}: ${isTeam ? "[紅]" : ""}${m.p1[0]}・${m.p1[1]} vs ${isTeam ? "[白]" : ""}${m.p2[0]}・${m.p2[1]}`));
-    if (item.rest && item.rest.length) lines.push(`  休憩: ${item.rest.join("・")}`);
+    if (item.rest && item.rest.length) {
+      if (isTeam) {
+        const rRest = item.rest.filter(p => redSet.has(p));
+        const wRest = item.rest.filter(p => !redSet.has(p));
+        if (rRest.length) lines.push(`  休憩(紅): ${rRest.join("・")}`);
+        if (wRest.length) lines.push(`  休憩(白): ${wRest.join("・")}`);
+      } else {
+        lines.push(`  休憩: ${item.rest.join("・")}`);
+      }
+    }
   });
   return lines.join("\n");
 }
@@ -8682,6 +9002,8 @@ function openPlayerPickerModal(cfg) {
     clearBtn.style.display = "none";
   }
   renderPlayerPickerGrid();
+  const gridEl = document.getElementById("playerPickerGrid");
+  if (gridEl) gridEl.scrollTop = 0;
   modal.classList.add("open");
 }
 
@@ -8898,6 +9220,153 @@ function renderVerifyCourtGrid(players, isNum, isTeam, redSet) {
 }
 
 // --- Player Schedule Search UI (Verify Summary & Score Tab) ---
+function buildSinglePlayerScheduleText(playerName) {
+  const sess = cur();
+  const isNum = isCurNumberMode(), isTeam = isCurTeamMode();
+  const redSet = new Set(sess.config.teams?.red || []);
+  const fmt = (n) => isNum ? `${n}番` : n;
+  const rows = getPlayerScheduleRows(sess, playerName);
+  const playCount = rows.filter(r => !r.isRest).length;
+  const restCount = rows.filter(r => r.isRest).length;
+  const teamTag = isTeam ? (redSet.has(playerName) ? "【紅組】" : "【白組】") : "";
+  const lines = [
+    `【参加試合スケジュール】${teamTag}${fmt(playerName)}`,
+    `${sess.date || ""} ${sess.config.title || ""}（出場 ${playCount}回 / 休憩 ${restCount}回）`,
+    ""
+  ];
+  rows.forEach(r => {
+    if (r.isRest) {
+      lines.push(`R${r.r}: ${r.isConsecRest ? "休憩（⚠連休）" : "休憩"}`);
+    } else {
+      const sc = r.scoreText ? ` [${r.scoreText}]` : "";
+      lines.push(`R${r.r} [${shortenCourtName(r.court)}] ペア:${fmt(r.partner)} vs ${r.opps.map(fmt).join("・")}${sc}`);
+    }
+  });
+  return lines.join("\n");
+}
+
+function generateSinglePlayerSchedulePng(playerName) {
+  const sess = cur();
+  const isNum = isCurNumberMode(), isTeam = isCurTeamMode();
+  const redSet = new Set(sess.config.teams?.red || []);
+  const isRed = isTeam && redSet.has(playerName);
+  const fmt = (n) => isNum ? `${n}番` : n;
+  const rows = getPlayerScheduleRows(sess, playerName);
+  const playCount = rows.filter(r => !r.isRest).length;
+  const restCount = rows.filter(r => r.isRest).length;
+  const fontBase = '"Hiragino Kaku Gothic ProN", "Noto Sans JP", Meiryo, sans-serif';
+
+  const W = 900, padX = 36, cardW = W - padX * 2;
+  const bannerH = 66, thH = 44, rowH = 48;
+  const topY = 172;
+  const tableY = topY + bannerH + 14;
+  const tableH = thH + rows.length * rowH;
+  const H = tableY + tableH + 54;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext("2d");
+  drawLightBackground(ctx, W, H);
+
+  ctx.textAlign = "left"; ctx.textBaseline = "middle";
+  ctx.font = `900 36px ${fontBase}`; ctx.fillStyle = "#ffffff";
+  ctx.fillText(`参加試合スケジュール`, padX, 52);
+  ctx.font = `700 21px ${fontBase}`; ctx.fillStyle = "#cbd5e1";
+  ctx.fillText(`${sess.date || ""} ｜ ${sess.config.title || ""} ｜ 全${rows.length}R`, padX, 102);
+  ctx.textAlign = "right"; ctx.font = `900 22px ${fontBase}`; ctx.fillStyle = "#34d399";
+  ctx.fillText("🏸 MatchFlow", W - padX, 52);
+
+  // Player Banner
+  const headerBg = isTeam ? (isRed ? "#7f1d1d" : "#334155") : "#0f172a";
+  const accentCol = isTeam ? (isRed ? "#ef4444" : "#94a3b8") : "#0284c7";
+  drawRoundedRect(ctx, padX, topY, cardW, bannerH, 12);
+  ctx.fillStyle = headerBg; ctx.fill();
+  ctx.strokeStyle = accentCol; ctx.lineWidth = 3; ctx.stroke();
+
+  const teamPrefix = isTeam ? (isRed ? "🔴 紅組 ｜ " : "⚪ 白組 ｜ ") : "";
+  ctx.textAlign = "left"; ctx.textBaseline = "middle";
+  ctx.font = `900 28px ${fontBase}`; ctx.fillStyle = "#ffffff";
+  ctx.fillText(`${teamPrefix}${fmt(playerName)}`, padX + 20, topY + bannerH / 2);
+  ctx.textAlign = "right"; ctx.font = `800 20px ${fontBase}`; ctx.fillStyle = "#fde68a";
+  ctx.fillText(`出場 ${playCount}回 ／ 休憩 ${restCount}回`, padX + cardW - 20, topY + bannerH / 2);
+
+  // Schedule Table
+  drawRoundedRect(ctx, padX, tableY, cardW, tableH, 12);
+  ctx.fillStyle = "#ffffff"; ctx.fill();
+  ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 2; ctx.stroke();
+
+  ctx.save();
+  drawRoundedRect(ctx, padX, tableY, cardW, tableH, 12);
+  ctx.clip();
+  ctx.fillStyle = "#0f172a";
+  ctx.fillRect(padX, tableY, cardW, thH);
+
+  const cW = [82, 134, 210, cardW - 426];
+  let hx = padX;
+  ctx.font = `800 18px ${fontBase}`; ctx.fillStyle = "#facc15"; ctx.textBaseline = "middle";
+  ["R", "コート", "ペア", "対戦相手"].forEach((h, i) => {
+    ctx.textAlign = i < 2 ? "center" : "left";
+    ctx.fillText(h, i < 2 ? hx + cW[i] / 2 : hx + 14, tableY + thH / 2);
+    hx += cW[i];
+  });
+
+  const fitText = (text, maxW, baseFs, bold = false) => {
+    let fs = baseFs;
+    ctx.font = `${bold ? "800" : "700"} ${fs}px ${fontBase}`;
+    while (ctx.measureText(text).width > maxW && fs > 13) {
+      fs--;
+      ctx.font = `${bold ? "800" : "700"} ${fs}px ${fontBase}`;
+    }
+  };
+
+  rows.forEach((r, ri) => {
+    const ry = tableY + thH + ri * rowH;
+    if (r.isConsecRest) { ctx.fillStyle = "#fee2e2"; ctx.fillRect(padX, ry, cardW, rowH); }
+    else if (r.isRest) { ctx.fillStyle = "#f1f5f9"; ctx.fillRect(padX, ry, cardW, rowH); }
+    else if (ri % 2 === 1) { ctx.fillStyle = "#f8fafc"; ctx.fillRect(padX, ry, cardW, rowH); }
+
+    ctx.strokeStyle = r.isConsecRest ? "#fca5a5" : "#e2e8f0"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(padX, ry); ctx.lineTo(padX + cardW, ry); ctx.stroke();
+
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.font = `900 20px ${fontBase}`; ctx.fillStyle = r.isConsecRest ? "#b91c1c" : "#0284c7";
+    ctx.fillText(`R${r.r}`, padX + cW[0] / 2, ry + rowH / 2);
+
+    if (r.isRest) {
+      ctx.font = `900 19px ${fontBase}`; ctx.fillStyle = r.isConsecRest ? "#dc2626" : "#64748b";
+      ctx.fillText(r.isConsecRest ? "連休" : "休憩", padX + cW[0] + cW[1] / 2, ry + rowH / 2);
+      ctx.textAlign = "left";
+      ctx.font = `${r.isConsecRest ? "800" : "700"} 18px ${fontBase}`;
+      ctx.fillStyle = r.isConsecRest ? "#b91c1c" : "#94a3b8";
+      ctx.fillText(r.isConsecRest ? "⚠ 連続休憩" : "—", padX + cW[0] + cW[1] + 14, ry + rowH / 2);
+    } else {
+      const ctTxt = shortenCourtName(r.court);
+      fitText(ctTxt, cW[1] - 12, 20, true);
+      ctx.textAlign = "center"; ctx.fillStyle = "#0f172a";
+      ctx.fillText(ctTxt, padX + cW[0] + cW[1] / 2, ry + rowH / 2);
+
+      const pTxt = fmt(r.partner);
+      fitText(pTxt, cW[2] - 20, 21, true);
+      ctx.textAlign = "left"; ctx.fillStyle = "#0f172a";
+      ctx.fillText(pTxt, padX + cW[0] + cW[1] + 14, ry + rowH / 2);
+
+      const oppTxt = r.opps.map(fmt).join("・") + (r.scoreText ? `  [${r.scoreText}]` : "");
+      fitText(oppTxt, cW[3] - 20, 20, false);
+      ctx.fillStyle = "#334155";
+      ctx.fillText(oppTxt, padX + cW[0] + cW[1] + cW[2] + 14, ry + rowH / 2);
+    }
+  });
+  ctx.restore();
+
+  ctx.textAlign = "left"; ctx.textBaseline = "middle";
+  ctx.font = `700 15px ${fontBase}`; ctx.fillStyle = "#64748b";
+  ctx.fillText("※ 赤枠「連休」は2連続以上の休憩箇所を示します", padX, H - 24);
+  ctx.textAlign = "right";
+  ctx.fillText(`作成日：${todayStr()}`, W - padX, H - 24);
+
+  return canvas.toDataURL("image/png");
+}
+
 function renderSinglePlayerScheduleList(listEl, playerName) {
   if (!listEl) return;
   if (!playerName) {
@@ -8911,7 +9380,16 @@ function renderSinglePlayerScheduleList(listEl, playerName) {
   const playCount = rows.filter(r => !r.isRest).length;
   const restCount = rows.filter(r => r.isRest).length;
 
-  listEl.innerHTML = `<div class="note" style="margin:0 0 4px 0;color:var(--accent);font-weight:700;">${escapeHtmlMini(fmt(playerName))} の予定（出場 ${playCount}回 / 休憩 ${restCount}回）</div>` +
+  listEl.innerHTML = `
+    <div class="note" style="margin:0 0 2px 0;color:var(--accent);font-weight:700;">${escapeHtmlMini(fmt(playerName))} の予定（出場 ${playCount}回 / 休憩 ${restCount}回）</div>
+    <div class="ps-share-bar">
+      <button type="button" class="action-btn btn-emerald" data-pspng="1">🖼️ この選手の予定をPNG保存</button>
+      <button type="button" class="action-btn btn-secondary" data-pstxt="1">📋 テキストコピー</button>
+    </div>
+    <div class="img-preview-wrap" data-psprev="1" style="margin:4px 0 8px;">
+      <p class="note" style="margin-bottom:5px;">個人スケジュールPNG（長押しでも保存できます）</p>
+      <img alt="個人スケジュールPNG">
+    </div>` +
     rows.map(r => {
       if (r.isRest) {
         const cls = r.isConsecRest ? "ps-item-row is-consec" : "ps-item-row is-rest";
@@ -8926,6 +9404,31 @@ function renderSinglePlayerScheduleList(listEl, playerName) {
         <div class="ps-item-detail">ペア：<strong>${escapeHtmlMini(fmt(r.partner))}</strong> ／ 対戦：${escapeHtmlMini(r.opps.map(fmt).join("・"))}${scHtml}</div>
       </div>`;
     }).join("");
+
+  const pngBtn = listEl.querySelector('[data-pspng="1"]');
+  const txtBtn = listEl.querySelector('[data-pstxt="1"]');
+  const prevWrap = listEl.querySelector('[data-psprev="1"]');
+  if (pngBtn) {
+    pngBtn.onclick = () => {
+      const url = generateSinglePlayerSchedulePng(playerName);
+      if (prevWrap) {
+        prevWrap.querySelector("img").src = url;
+        prevWrap.style.display = "block";
+      }
+      const safeName = String(fmt(playerName)).replace(/[\/:*?"<>|]/g, "_");
+      downloadDataUrlAsPng(url, `matchflow_sched_${safeName}_${sess.date || todayStr()}.png`);
+      showToast(`${fmt(playerName)} のスケジュールPNGを作成・保存しました！`);
+    };
+  }
+  if (txtBtn) {
+    txtBtn.onclick = async () => {
+      const txt = buildSinglePlayerScheduleText(playerName);
+      try {
+        if (navigator.clipboard) { await navigator.clipboard.writeText(txt); showToast(`${fmt(playerName)} の予定テキストをコピーしました！`); return; }
+      } catch (e) {}
+      alert(txt);
+    };
+  }
 }
 
 function renderPlayerScheduleSearchUIs() {
@@ -9156,6 +9659,7 @@ function generatePlayerSchedulesPngImages() {
     return {
       title: groupTitle,
       suffix: groupTag,
+      canvas,
       dataUrl: canvas.toDataURL("image/png"),
       width: W,
       height: H
@@ -9188,21 +9692,50 @@ function renderPlayerSchedulePngPreview(wrapId, noteId, listId) {
       : `全選手のスケジュールPNGを作成しました（長押し・保存ボタンで保存可）`;
 
     if (pages.length > 1) {
-      const allBtn = document.createElement("button");
-      allBtn.className = "action-btn btn-primary btn-small";
-      allBtn.textContent = `📥 全 ${pages.length}枚をまとめてダウンロード`;
-      allBtn.onclick = () => {
-        pages.forEach((pg, idx) => {
-          setTimeout(() => {
-            const a = document.createElement("a");
-            a.href = pg.dataUrl;
-            a.download = `matchflow_players_${dateTag}_${pg.suffix}.png`;
-            a.click();
-          }, idx * 250);
-        });
-        showToast(`全 ${pages.length}枚の保存を開始しました`);
+      const multiWrap = document.createElement("div");
+      multiWrap.style.cssText = "display:flex;flex-direction:column;gap:6px;margin-bottom:4px;";
+
+      const stitchedBtn = document.createElement("button");
+      stitchedBtn.type = "button";
+      stitchedBtn.className = "action-btn btn-gold";
+      stitchedBtn.style.marginBottom = "0";
+      stitchedBtn.textContent = "🖼️ 紅白まとめて1枚PNGで保存（確実・1タップ）";
+      stitchedBtn.onclick = () => {
+        const mergedCanvas = stitchCanvasesVertically(pages.map(p => p.canvas));
+        downloadCanvasAsPng(mergedCanvas, `matchflow_players_${dateTag}_red_white_combined.png`);
+        showToast("紅白まとめた1枚PNGを保存しました！");
       };
-      listEl.appendChild(allBtn);
+      multiWrap.appendChild(stitchedBtn);
+
+      const subRow = document.createElement("div");
+      subRow.className = "export-btn-grid-2";
+      subRow.style.marginBottom = "0";
+
+      const shareBtn = document.createElement("button");
+      shareBtn.type = "button";
+      shareBtn.className = "action-btn btn-emerald";
+      shareBtn.textContent = "📤 共有シートで2枚まとめて送る";
+      shareBtn.onclick = () => {
+        shareDataUrlsViaWebShare(
+          pages.map(pg => ({ dataUrl: pg.dataUrl, filename: `matchflow_players_${dateTag}_${pg.suffix}.png` })),
+          `${cur().config.title} 紅白選手別スケジュール`
+        );
+      };
+      subRow.appendChild(shareBtn);
+
+      const seqBtn = document.createElement("button");
+      seqBtn.type = "button";
+      seqBtn.className = "action-btn btn-primary";
+      seqBtn.textContent = `📥 全 ${pages.length}枚を順番に保存`;
+      seqBtn.onclick = () => {
+        downloadMultipleDataUrlsSequentially(
+          pages.map(pg => ({ dataUrl: pg.dataUrl, filename: `matchflow_players_${dateTag}_${pg.suffix}.png` }))
+        );
+      };
+      subRow.appendChild(seqBtn);
+
+      multiWrap.appendChild(subRow);
+      listEl.appendChild(multiWrap);
     }
 
     pages.forEach((pg, idx) => {
@@ -9215,10 +9748,7 @@ function renderPlayerSchedulePngPreview(wrapId, noteId, listId) {
         </div>
         <div class="long-img-scroll-box"><img src="${pg.dataUrl}" alt="${escapeHtmlMini(pg.title)}"></div>`;
       item.querySelector(`[data-dlps="${idx}"]`).onclick = () => {
-        const a = document.createElement("a");
-        a.href = pg.dataUrl;
-        a.download = `matchflow_players_${dateTag}_${pg.suffix}.png`;
-        a.click();
+        downloadCanvasAsPng(pg.canvas, `matchflow_players_${dateTag}_${pg.suffix}.png`);
         showToast(`${pg.title} を保存しました`);
       };
       listEl.appendChild(item);
@@ -9237,6 +9767,293 @@ document.getElementById("btnExportPlayerSchedulesPngVerify").onclick = () => {
 document.getElementById("btnExportPlayerSchedulesPngExport").onclick = () => {
   renderPlayerSchedulePngPreview("playerSchedPngPreviewWrapExport", "playerSchedPngNoteExport", "playerSchedPngListExport");
 };
+
+
+// ==========================================
+// NEW ENHANCEMENTS (v13.6):
+// - Reliable Blob PNG Download / Sequential Multi-Download / Web Share / Vertical Stitch
+// - Circular Dual-Ring Score Dial Modal (1-Tap Input)
+// - Stats Tab Collapse All / Expand All
+// ==========================================
+
+function dataUrlToBlob(dataUrl) {
+  const parts = String(dataUrl).split(",");
+  const mime = (parts[0].match(/:(.*?);/) || [])[1] || "image/png";
+  const binStr = atob(parts[1] || "");
+  const len = binStr.length;
+  const u8 = new Uint8Array(len);
+  for (let i = 0; i < len; i++) u8[i] = binStr.charCodeAt(i);
+  return new Blob([u8], { type: mime });
+}
+
+function downloadBlobFile(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.style.display = "none";
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    try { a.remove(); } catch (e) {}
+    try { URL.revokeObjectURL(url); } catch (e) {}
+  }, 1500);
+}
+
+function downloadCanvasAsPng(canvas, filename) {
+  if (canvas && typeof canvas.toBlob === "function") {
+    canvas.toBlob((blob) => {
+      if (blob) downloadBlobFile(blob, filename);
+      else downloadBlobFile(dataUrlToBlob(canvas.toDataURL("image/png")), filename);
+    }, "image/png");
+  } else if (canvas) {
+    downloadBlobFile(dataUrlToBlob(canvas.toDataURL("image/png")), filename);
+  }
+}
+
+function downloadDataUrlAsPng(dataUrl, filename) {
+  downloadBlobFile(dataUrlToBlob(dataUrl), filename);
+}
+
+function downloadMultipleDataUrlsSequentially(items, intervalMs = 850) {
+  if (!Array.isArray(items) || items.length === 0) return;
+  showToast(`全 ${items.length}枚を順番にダウンロードします...`);
+  items.forEach((it, idx) => {
+    setTimeout(() => {
+      downloadDataUrlAsPng(it.dataUrl, it.filename);
+      if (idx === items.length - 1) {
+        showToast(`全 ${items.length}枚のダウンロードを完了しました！`);
+      }
+    }, idx * intervalMs);
+  });
+}
+
+async function shareDataUrlsViaWebShare(items, title) {
+  if (!Array.isArray(items) || items.length === 0) return;
+  try {
+    const files = items.map(it => new File([dataUrlToBlob(it.dataUrl)], it.filename, { type: "image/png" }));
+    if (navigator.canShare && navigator.canShare({ files })) {
+      await navigator.share({ files, title: title || "MatchFlow" });
+      showToast("共有シートを開きました");
+      return;
+    }
+    alert("このブラウザは複数画像の直接共有シートに対応していません。「紅白まとめて1枚PNGで保存」または各画像の個別保存・長押し保存をご利用ください。");
+  } catch (err) {
+    if (err && err.name === "AbortError") return;
+    alert("共有を完了できませんでした。1枚まとめPNG保存または長押し保存をご利用ください。");
+  }
+}
+
+function stitchCanvasesVertically(canvases) {
+  const valid = (canvases || []).filter(Boolean);
+  const gap = 24;
+  const maxW = Math.max(...valid.map(c => c.width));
+  const totalH = valid.reduce((s, c) => s + c.height, 0) + Math.max(0, valid.length - 1) * gap;
+  const out = document.createElement("canvas");
+  out.width = maxW;
+  out.height = totalH;
+  const ctx = out.getContext("2d");
+  ctx.fillStyle = "#0f172a";
+  ctx.fillRect(0, 0, maxW, totalH);
+  let y = 0;
+  valid.forEach((c) => {
+    const x = Math.floor((maxW - c.width) / 2);
+    ctx.drawImage(c, x, y);
+    y += c.height + gap;
+  });
+  return out;
+}
+
+// --- Stats Tab Collapse All / Expand All ---
+document.getElementById("btnStatsCollapseAll").onclick = () => {
+  document.querySelectorAll("#tab-stats details.acc-card").forEach(d => { d.open = false; });
+};
+document.getElementById("btnStatsExpandAll").onclick = () => {
+  document.querySelectorAll("#tab-stats details.acc-card").forEach(d => { d.open = true; });
+};
+
+// --- Circular Dual-Ring Score Dial Modal ---
+let scoreDialCtx = null;
+
+function openScoreDialModal(r, cIdx, initialSide) {
+  const roundObj = cur().schedule.find(it => it.r === r);
+  if (!roundObj || !roundObj.matches[cIdx]) return;
+  const m = roundObj.matches[cIdx];
+  const id = matchId(r, cIdx);
+  const sc = getScoreOf(cur(), id);
+  const isTeam = isCurTeamMode();
+  const pts = getCurMatchPts();
+  const dRule = getCurDeuceRule();
+
+  scoreDialCtx = {
+    r, cIdx, id, m, isTeam, pts, dRule,
+    activeSide: initialSide === "s2" ? "s2" : "s1",
+    s1: sc.s1 !== undefined ? String(sc.s1) : "",
+    s2: sc.s2 !== undefined ? String(sc.s2) : "",
+    deuceMode: false,
+    touchedSides: new Set()
+  };
+
+  // 既に延長スコアが入っている場合は延長リングで開く
+  const curValNum = Number(scoreDialCtx[scoreDialCtx.activeSide]);
+  if (dRule === "deuce" && scoreDialCtx[scoreDialCtx.activeSide] !== "" && curValNum > pts) {
+    scoreDialCtx.deuceMode = true;
+  }
+
+  document.getElementById("sdModalTitle").textContent = `第${r}R・${m.court} スコア入力`;
+  document.getElementById("sdNameP1").textContent = (isTeam ? "[紅] " : "") + `${m.p1[0]}・${m.p1[1]}`;
+  document.getElementById("sdNameP2").textContent = (isTeam ? "[白] " : "") + `${m.p2[0]}・${m.p2[1]}`;
+
+  renderScoreDialUI();
+  document.getElementById("scoreDialModal").classList.add("open");
+}
+
+function closeScoreDialModal() {
+  scoreDialCtx = null;
+  document.getElementById("scoreDialModal").classList.remove("open");
+}
+
+function commitScoreDial() {
+  if (!scoreDialCtx) return;
+  const { r, id, s1, s2 } = scoreDialCtx;
+  pushUndo(`第${r}R スコア入力`);
+  if (s1 === "" && s2 === "") {
+    delete cur().scores[id];
+  } else {
+    cur().scores[id] = { s1, s2 };
+  }
+  closeScoreDialModal();
+  saveState();
+  updateUIKeepScroll();
+}
+
+function renderScoreDialUI() {
+  const ctx = scoreDialCtx;
+  if (!ctx) return;
+  const tab1 = document.getElementById("sdTabP1");
+  const tab2 = document.getElementById("sdTabP2");
+  document.getElementById("sdValP1").textContent = ctx.s1 === "" ? "-" : ctx.s1;
+  document.getElementById("sdValP2").textContent = ctx.s2 === "" ? "-" : ctx.s2;
+
+  tab1.className = "sd-side-tab" + (ctx.isTeam ? " team-red" : "") + (ctx.activeSide === "s1" ? " active" : "");
+  tab2.className = "sd-side-tab" + (ctx.isTeam ? " team-white" : "") + (ctx.activeSide === "s2" ? " active" : "");
+
+  // Deuce toggle button
+  const deuceBtn = document.getElementById("btnSdToggleDeuce");
+  const cap = getCurDeuceCap();
+  if (ctx.dRule === "deuce" && cap > ctx.pts) {
+    deuceBtn.style.display = "inline-block";
+    deuceBtn.classList.toggle("active", ctx.deuceMode);
+    deuceBtn.textContent = ctx.deuceMode
+      ? `◀ 通常(0〜${ctx.pts})へ戻る`
+      : `🔥 延長(${ctx.pts + 1}〜${cap})`;
+  } else {
+    deuceBtn.style.display = "none";
+    ctx.deuceMode = false;
+  }
+
+  const stage = document.getElementById("sdDialStage");
+  stage.innerHTML = "";
+  const center = 144;
+  const activeValStr = ctx[ctx.activeSide];
+  const activeLabel = ctx.activeSide === "s1" ? (ctx.isTeam ? "紅組" : "ペア1") : (ctx.isTeam ? "白組" : "ペア2");
+
+  // Ring guides & center hub
+  const gOuter = document.createElement("div"); gOuter.className = "sd-ring-guide outer";
+  stage.appendChild(gOuter);
+  if (!ctx.deuceMode) {
+    const gInner = document.createElement("div"); gInner.className = "sd-ring-guide inner";
+    stage.appendChild(gInner);
+  }
+  const hub = document.createElement("div");
+  hub.className = "sd-center-hub";
+  hub.innerHTML = `<div class="sd-hub-lbl">${escapeHtmlMini(activeLabel)}</div><div class="sd-hub-val">${activeValStr === "" ? "-" : escapeHtmlMini(activeValStr)}</div>`;
+  stage.appendChild(hub);
+
+  const placeRing = (nums, radius, cls) => {
+    const n = nums.length;
+    nums.forEach((num, idx) => {
+      const angle = (idx / n) * Math.PI * 2 - Math.PI / 2;
+      const x = center + Math.cos(angle) * radius;
+      const y = center + Math.sin(angle) * radius;
+      const b = document.createElement("button");
+      b.type = "button";
+      const isAct = activeValStr !== "" && Number(activeValStr) === num;
+      const isWinPt = num === ctx.pts;
+      b.className = `sd-num-btn ${cls}` + (isAct ? " active" : "") + (isWinPt ? " win-pt" : "");
+      b.style.left = `${x.toFixed(1)}px`;
+      b.style.top = `${y.toFixed(1)}px`;
+      b.textContent = String(num);
+      b.onclick = () => handleScoreDialSelect(num);
+      stage.appendChild(b);
+    });
+  };
+
+  if (ctx.deuceMode) {
+    const deuceNums = [];
+    for (let v = ctx.pts + 1; v <= cap; v++) deuceNums.push(v);
+    placeRing(deuceNums, 108, "deuce");
+  } else {
+    const innerNums = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+    const outerNums = [];
+    for (let v = 10; v <= ctx.pts; v++) outerNums.push(v);
+    placeRing(innerNums, 66, "inner");
+    placeRing(outerNums, 118, "outer");
+  }
+}
+
+function handleScoreDialSelect(num) {
+  const ctx = scoreDialCtx;
+  if (!ctx) return;
+  const side = ctx.activeSide;
+  ctx[side] = String(num);
+  ctx.touchedSides.add(side);
+  const autoCommit = !!document.getElementById("chkSdAutoCommit")?.checked;
+
+  const otherSide = side === "s1" ? "s2" : "s1";
+  if (ctx[otherSide] === "") {
+    // もう片方が未入力なら自動で切り替え
+    ctx.activeSide = otherSide;
+    ctx.deuceMode = false;
+    renderScoreDialUI();
+    return;
+  }
+
+  // 両方揃っている場合
+  renderScoreDialUI();
+  if (autoCommit) {
+    setTimeout(() => {
+      if (scoreDialCtx === ctx) commitScoreDial();
+    }, 160);
+  }
+}
+
+document.getElementById("sdTabP1").onclick = () => {
+  if (!scoreDialCtx) return;
+  scoreDialCtx.activeSide = "s1";
+  renderScoreDialUI();
+};
+document.getElementById("sdTabP2").onclick = () => {
+  if (!scoreDialCtx) return;
+  scoreDialCtx.activeSide = "s2";
+  renderScoreDialUI();
+};
+document.getElementById("btnSdToggleDeuce").onclick = () => {
+  if (!scoreDialCtx) return;
+  scoreDialCtx.deuceMode = !scoreDialCtx.deuceMode;
+  renderScoreDialUI();
+};
+document.getElementById("btnSdClear").onclick = () => {
+  if (!scoreDialCtx) return;
+  scoreDialCtx[scoreDialCtx.activeSide] = "";
+  renderScoreDialUI();
+};
+document.getElementById("btnSdCommit").onclick = commitScoreDial;
+document.getElementById("btnSdCancel").onclick = closeScoreDialModal;
+document.getElementById("btnCloseScoreDial").onclick = closeScoreDialModal;
+document.getElementById("scoreDialModal").addEventListener("click", (e) => {
+  if (e.target.id === "scoreDialModal") closeScoreDialModal();
+});
 
 loadState();
 renderAll();
