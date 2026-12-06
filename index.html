@@ -1151,6 +1151,126 @@
     cursor: pointer;
   }
 
+  /* === v14.1 Enhancements CSS === */
+  details.acc-card.score-toolbar-acc {
+    margin-bottom: 10px;
+    border-radius: 12px;
+  }
+  details.acc-card.score-toolbar-acc > summary {
+    padding: 9px 11px;
+    font-size: 13px;
+  }
+  details.acc-card.score-toolbar-acc > .acc-body {
+    padding: 8px 9px;
+  }
+  .score-toolbar-acc .score-toolbar {
+    border: none;
+    padding: 0;
+    margin: 0;
+    background: transparent;
+  }
+
+  /* Verify Court Grid Total Column */
+  .court-grid-table th.cg-th-total {
+    background: #17203a;
+    color: var(--gold);
+    min-width: 46px;
+  }
+  .cg-cell-total {
+    background: rgba(250, 204, 21, 0.12);
+    color: var(--gold);
+    font-weight: 800;
+  }
+
+  /* Verify Duplicate Matchup / Same-4 Report Box */
+  .dup-report-box {
+    background: rgba(245, 158, 11, 0.1);
+    border: 1px solid rgba(245, 158, 11, 0.55);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    font-size: 12px;
+  }
+  .dup-report-box .dr-title {
+    font-weight: 800;
+    color: #fde68a;
+    margin-bottom: 7px;
+    font-size: 12.5px;
+  }
+  .dup-item-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .dup-item-row {
+    background: rgba(11, 19, 43, 0.55);
+    border: 1px solid rgba(58, 80, 107, 0.7);
+    border-radius: 8px;
+    padding: 7px 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .dup-item-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .dup-badge {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 900;
+    padding: 1px 6px;
+    border-radius: 4px;
+    white-space: nowrap;
+  }
+  .dup-badge.exact {
+    background: rgba(239, 68, 68, 0.25);
+    color: #fca5a5;
+    border: 1px solid rgba(239, 68, 68, 0.65);
+  }
+  .dup-badge.four {
+    background: rgba(245, 158, 11, 0.24);
+    color: #fde68a;
+    border: 1px solid rgba(245, 158, 11, 0.65);
+  }
+  .dup-jump-btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .dup-jump-btn {
+    background: rgba(56, 189, 248, 0.16);
+    color: #7dd3fc;
+    border: 1px solid rgba(56, 189, 248, 0.55);
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.15s;
+  }
+  .dup-jump-btn:hover, .dup-jump-btn:active {
+    background: rgba(56, 189, 248, 0.32);
+    color: #fff;
+  }
+
+  @keyframes matchHighlightPulse {
+    0% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.85); border-color: var(--gold); background: rgba(250, 204, 21, 0.16); }
+    45% { box-shadow: 0 0 0 6px rgba(250, 204, 21, 0.35); border-color: var(--gold); background: rgba(250, 204, 21, 0.12); }
+    100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0); border-color: var(--gold); background: var(--surface); }
+  }
+  .match-card.match-card-highlight {
+    border-color: var(--gold) !important;
+    animation: matchHighlightPulse 0.9s ease-in-out 3;
+    scroll-margin-top: 120px;
+  }
+
 </style>
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
 </head>
@@ -1186,7 +1306,13 @@
       </div>
     </div>
 
-    <div class="score-toolbar" id="scoreToolbar">
+    <details class="acc-card score-toolbar-acc" id="scoreToolbarAcc">
+      <summary>
+        <span>⚙️ 試合ルール・音声・組替設定</span>
+        <span class="acc-summary-right"><span class="acc-summary-badge" id="sumBadgeScoreRules">21点 / デュース有</span></span>
+      </summary>
+      <div class="acc-body">
+        <div class="score-toolbar" id="scoreToolbar">
       <div class="score-toolbar-row">
         <div style="display:flex;align-items:center;gap:4px;min-width:0;">
           <span class="lbl">試合ルール：</span>
@@ -1233,7 +1359,9 @@
           <option value="court_shuffle">コート内シャッフル</option>
         </select>
       </div>
-    </div>
+        </div>
+      </div>
+    </details>
 
     <div class="manual-mode-bar" id="manualModeBar">
       <div class="mm-head">
@@ -1592,6 +1720,7 @@
         <button class="action-btn btn-teal btn-small" id="btnRerollSchedule" style="width:100%;padding:9px;">🎲 この条件で別パターンを再抽選（スコア未入力時）</button>
       </div>
       <div class="summary-grid" id="verifyMetrics"></div>
+      <div class="dup-report-box" id="verifyDupListBox" style="display:none;"></div>
       <div class="constraint-report" id="constraintReportBox" style="display:none;"></div>
       <div class="table-wrap">
         <table>
@@ -2443,7 +2572,8 @@ let appState = {
   speechVoiceURI: "",
   reportLayoutMode: "single",
   collapseCompleted: true,
-  reshuffleMode: "rest_balance"
+  reshuffleMode: "rest_balance",
+  scoreToolbarOpen: false
 };
 
 let statsScope = "current";
@@ -2518,6 +2648,7 @@ function ensureFields(state) {
   if (state.reportLayoutMode !== "single" && state.reportLayoutMode !== "multi") state.reportLayoutMode = "single";
   if (typeof state.collapseCompleted !== "boolean") state.collapseCompleted = true;
   if (!["rest_balance", "random", "rating", "court_shuffle"].includes(state.reshuffleMode)) state.reshuffleMode = "rest_balance";
+  if (typeof state.scoreToolbarOpen !== "boolean") state.scoreToolbarOpen = false;
   if (state.current && state.current.id === "sess_default_15r" && state.current.config && state.current.config.title === "バドミントン ダブルス対戦表") {
     state.current.config.title = formatDateSlash(state.current.date || todayStr());
   }
@@ -3568,10 +3699,19 @@ function renderAll() {
 function renderScoreToolbar() {
   const isNum = isCurNumberMode();
   document.getElementById("numberModeBanner").style.display = isNum ? "block" : "none";
+  const acc = document.getElementById("scoreToolbarAcc");
+  if (acc) {
+    acc.style.display = isNum ? "none" : "block";
+    acc.open = !!appState.scoreToolbarOpen;
+  }
   document.getElementById("scoreToolbar").style.display = isNum ? "none" : "flex";
   const pts = getCurMatchPts();
   const dRule = getCurDeuceRule();
   const cap = getCurDeuceCap();
+  const sumBadge = document.getElementById("sumBadgeScoreRules");
+  if (sumBadge) {
+    sumBadge.textContent = `${pts}点 / ${dRule === "deuce" ? "デュース有" : "打ち切り"}`;
+  }
   document.querySelectorAll("[data-matchpts]").forEach(btn => {
     btn.classList.toggle("active", Number(btn.dataset.matchpts) === pts);
   });
@@ -3594,6 +3734,14 @@ function renderScoreToolbar() {
   }
   const mmBar = document.getElementById("manualModeBar");
   if (mmBar) mmBar.style.display = isCurManualMode() ? "block" : "none";
+}
+
+const scoreToolbarAccEl = document.getElementById("scoreToolbarAcc");
+if (scoreToolbarAccEl) {
+  scoreToolbarAccEl.addEventListener("toggle", () => {
+    appState.scoreToolbarOpen = !!scoreToolbarAccEl.open;
+    saveState();
+  });
 }
 
 document.getElementById("selReshuffleMode").onchange = (e) => {
@@ -3786,6 +3934,7 @@ function renderRounds() {
 function createNumberMatchCard(r, cIdx, m) {
   const card = document.createElement("div");
   card.className = "match-card";
+  card.id = `match-card-${r}-${cIdx}`;
   card.innerHTML = `
     <div class="match-top">
       <div class="match-top-left-col">
@@ -3841,6 +3990,7 @@ function createMatchCard(r, cIdx, m) {
 
   const card = document.createElement("div");
   card.className = "match-card" + (valid ? " completed" : "") + (isDeuceSituation ? " deuce-active" : "");
+  card.id = `match-card-${r}-${cIdx}`;
   card.innerHTML = `
     <div class="match-top">
       <div class="match-top-left-col">
@@ -4896,7 +5046,7 @@ function renderReservedMatchesUI() {
         value: val, players: slotPool, placeholder, title: modalTitle,
         allowClear: true, compact: true, teamMode: isTeam, redSet,
         teamButtonClass: isTeam ? (teamSide === "red" ? "team-red" : "team-white") : "",
-        showRateInBtn: false, usedSet: otherUsed,
+        showRateInBtn: false, hideBadgesInBtn: true, usedSet: otherUsed,
         onSelect: (v) => { setter(v); renderReservedMatchesUI(); }
       }));
       return w;
@@ -5258,6 +5408,7 @@ function renderVerifySummary() {
   const playCnt = Object.fromEntries(ps.map(p => [p, 0])), restCnt = Object.fromEntries(ps.map(p => [p, 0])), consecCnt = Object.fromEntries(ps.map(p => [p, 0]));
   const curPlayStreak = Object.fromEntries(ps.map(p => [p, 0])), maxPlayStreak = Object.fromEntries(ps.map(p => [p, 0]));
   const matchupCnt = {}, pairCnt = {};
+  const matchupOccurrences = {}, fourSetOccurrences = {};
   let prevRest = new Set(), sumDiff = 0, maxDiff = 0, totalM = 0;
 
   // 制約充足チェック用
@@ -5269,7 +5420,7 @@ function renderVerifySummary() {
   cur().schedule.forEach(item => {
     const curRest = new Set(item.rest || []);
     const playedThisRound = new Set();
-    item.matches.forEach(m => {
+    item.matches.forEach((m, cIdx) => {
       [...m.p1, ...m.p2].forEach(p => {
         if (playCnt[p] !== undefined) playCnt[p]++;
         playedThisRound.add(p);
@@ -5277,6 +5428,11 @@ function renderVerifySummary() {
       const k1 = pairKey(m.p1[0], m.p1[1]), k2 = pairKey(m.p2[0], m.p2[1]);
       pairCnt[k1] = (pairCnt[k1] || 0) + 1; pairCnt[k2] = (pairCnt[k2] || 0) + 1;
       const mk = matchupKey(m.p1, m.p2); matchupCnt[mk] = (matchupCnt[mk] || 0) + 1;
+      if (!matchupOccurrences[mk]) matchupOccurrences[mk] = [];
+      matchupOccurrences[mk].push({ r: item.r, cIdx, court: m.court, p1: [...m.p1], p2: [...m.p2], mk });
+      const fk = fourSetKey(m.p1, m.p2);
+      if (!fourSetOccurrences[fk]) fourSetOccurrences[fk] = [];
+      fourSetOccurrences[fk].push({ r: item.r, cIdx, court: m.court, p1: [...m.p1], p2: [...m.p2], mk });
       if (!isNum) {
         const d = Math.abs(((cachedRatings.ratings[m.p1[0]] ?? DEFAULT_RATING) + (cachedRatings.ratings[m.p1[1]] ?? DEFAULT_RATING)) - ((cachedRatings.ratings[m.p2[0]] ?? DEFAULT_RATING) + (cachedRatings.ratings[m.p2[1]] ?? DEFAULT_RATING)));
         sumDiff += d; if (d > maxDiff) maxDiff = d;
@@ -5325,7 +5481,13 @@ function renderVerifySummary() {
   else { pill.textContent = `ランダム(${presetLbl}) / ${getCurMatchPts()}点`; pill.className = "mode-pill rand"; }
 
   document.getElementById("verifyRateTh").style.display = isNum ? "none" : "";
-  const pVals = Object.values(playCnt).length ? Object.values(playCnt) : [0], totalConsec = Object.values(consecCnt).reduce((a, b) => a + b, 0), dupMatchups = Object.values(matchupCnt).filter(v => v > 1).length;
+  const pVals = Object.values(playCnt).length ? Object.values(playCnt) : [0], totalConsec = Object.values(consecCnt).reduce((a, b) => a + b, 0);
+  const exactDupGroups = Object.values(matchupOccurrences).filter(list => list.length > 1);
+  const fourSetDupGroupsAll = Object.values(fourSetOccurrences).filter(list => list.length > 1);
+  // 同一4名のうち、ペア組み合わせが変わった試合を含むグループ（完全一致のみの組と二重表示しない）
+  const fourSetDiffPairGroups = fourSetDupGroupsAll.filter(list => new Set(list.map(x => x.mk)).size > 1);
+  const dupMatchups = exactDupGroups.length;
+  const dupFourSets = fourSetDupGroupsAll.length;
   const maxConsecPlayAll = ps.length ? Math.max(...Object.values(maxPlayStreak)) : 0;
   const consecPlayCol = maxConsecPlayAll >= 5 ? "#fca5a5" : (maxConsecPlayAll >= 4 ? "#fde68a" : "#86efac");
   document.getElementById("verifyMetrics").innerHTML = `
@@ -5333,7 +5495,56 @@ function renderVerifySummary() {
     <div class="stat-pill"><div class="lbl">最大連続出場</div><div class="val" style="color:${consecPlayCol}">最大 ${maxConsecPlayAll}連戦</div></div>
     <div class="stat-pill"><div class="lbl">連続休憩</div><div class="val" style="color:${totalConsec === 0 ? '#86efac' : '#fca5a5'}">${totalConsec}回</div></div>
     ${isNum ? "" : `<div class="stat-pill rating-only"><div class="lbl">平均ペアレート差</div><div class="val" style="color:#ddd6fe;">${totalM ? (sumDiff / totalM).toFixed(2) : "0.00"}（最大 ${maxDiff.toFixed(2)}）</div></div>`}
-    <div class="stat-pill"><div class="lbl">同一対戦カード重複</div><div class="val" style="color:${dupMatchups === 0 ? '#86efac' : '#fde68a'}">${dupMatchups}組</div></div>`;
+    <div class="stat-pill"><div class="lbl">同一対戦カード重複</div><div class="val" style="color:${dupMatchups === 0 ? '#86efac' : '#fca5a5'}">${dupMatchups}組</div></div>
+    <div class="stat-pill"><div class="lbl">同一4名重複（ペア違含）</div><div class="val" style="color:${dupFourSets === 0 ? '#86efac' : '#fde68a'}">${dupFourSets}組</div></div>`;
+
+  // 重複カード一覧ボックス描画
+  const dupBox = document.getElementById("verifyDupListBox");
+  if (dupBox) {
+    const fmtNm = (n) => isNum ? `${n}番` : n;
+    const dupEntries = [];
+    exactDupGroups.forEach(list => {
+      const sample = list[0];
+      const label = `${fmtNm(sample.p1[0])}・${fmtNm(sample.p1[1])} vs ${fmtNm(sample.p2[0])}・${fmtNm(sample.p2[1])}`;
+      dupEntries.push({ type: "exact", badge: "完全一致", label, list });
+    });
+    fourSetDiffPairGroups.forEach(list => {
+      const sample = list[0];
+      const fourNames = [...sample.p1, ...sample.p2].map(fmtNm).join("・");
+      dupEntries.push({ type: "four", badge: "同4名", label: fourNames, list });
+    });
+    if (dupEntries.length > 0) {
+      dupBox.style.display = "block";
+      dupBox.innerHTML = `
+        <div class="dr-title">⚠ 重複カード一覧（タップで該当Rへ移動）</div>
+        <div class="dup-item-list">
+          ${dupEntries.map(en => {
+            const locText = en.list.map(x => `R${x.r}(${escapeHtmlMini(x.court)})`).join(" / ");
+            const btns = en.list.map(x =>
+              `<button type="button" class="dup-jump-btn" data-jumpr="${x.r}" data-jumpc="${x.cIdx}">R${x.r} ${escapeHtmlMini(x.court)}</button>`
+            ).join("");
+            return `
+              <div class="dup-item-row">
+                <div class="dup-item-head">
+                  <span class="dup-badge ${en.type}">[${en.badge}]</span>
+                  <span>${escapeHtmlMini(en.label)}：${locText}</span>
+                </div>
+                <div class="dup-jump-btns">${btns}</div>
+              </div>`;
+          }).join("")}
+        </div>`;
+      dupBox.querySelectorAll(".dup-jump-btn").forEach(btn => {
+        btn.onclick = () => {
+          const jr = parseInt(btn.dataset.jumpr, 10);
+          const jc = parseInt(btn.dataset.jumpc, 10);
+          if (!isNaN(jr) && !isNaN(jc)) jumpToMatchCard(jr, jc);
+        };
+      });
+    } else {
+      dupBox.style.display = "none";
+      dupBox.innerHTML = "";
+    }
+  }
 
   // 制約充足レポート描画
   const crBox = document.getElementById("constraintReportBox");
@@ -5384,6 +5595,33 @@ function renderVerifySummary() {
   renderVerifyCourtGrid(ps, isNum, isTeam, redSet);
   renderPlayerScheduleSearchUIs();
   renderVerifyPairMatrix(ps, playCnt, isNum, isTeam, redSet);
+}
+
+function jumpToMatchCard(r, cIdx) {
+  if (appState.collapseCompleted && !expandedCompletedRounds.has(r)) {
+    expandedCompletedRounds.add(r);
+    renderRounds();
+  }
+  const inputTabBtn = document.querySelector('.tab-btn[data-tab="input"]');
+  const inputPanel = document.getElementById("tab-input");
+  if (inputTabBtn && inputPanel && !inputPanel.classList.contains("active")) {
+    inputTabBtn.click();
+  }
+  setTimeout(() => {
+    const card = document.getElementById(`match-card-${r}-${cIdx}`);
+    const target = card || document.getElementById(`round-${r}`);
+    if (!target) return;
+    target.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (card) {
+      card.classList.remove("match-card-highlight");
+      void card.offsetWidth;
+      card.classList.add("match-card-highlight");
+      setTimeout(() => card.classList.remove("match-card-highlight"), 2800);
+    }
+    const roundObj = cur().schedule.find(it => it.r === r);
+    const courtName = roundObj?.matches?.[cIdx]?.court || "";
+    showToast(`第${r}R${courtName ? "・" + courtName : ""} へ移動しました`);
+  }, 60);
 }
 
 function computeSchedulePairVsMatrix(session) {
@@ -8376,6 +8614,29 @@ function reshuffleSingleCourt(r, cIdx) {
     return;
   }
 
+  // 同ラウンド内の他コート出場者を厳密に保護（絶対に組み替え対象へ混ぜない）
+  const otherCourtSet = new Set();
+  roundObj.matches.forEach((mt, idx) => {
+    if (idx === cIdx) return;
+    [...(mt.p1 || []), ...(mt.p2 || [])].forEach(p => otherCourtSet.add(p));
+  });
+  const court4 = Array.from(new Set([...(m.p1 || []), ...(m.p2 || [])]));
+  if (court4.length < 4) return;
+  const court4Set = new Set(court4);
+  const cleanRest = Array.from(new Set((roundObj.rest || []).filter(p => p && !otherCourtSet.has(p) && !court4Set.has(p))));
+  const allowedPoolSet = new Set([...court4, ...cleanRest]);
+
+  // 紅白戦で休憩者が1名もいない場合は組み替え不可
+  if (isTeam && rshMode !== "court_shuffle") {
+    const redSetChk = new Set(sess.config.teams?.red || []);
+    const redRestCnt = cleanRest.filter(p => redSetChk.has(p)).length;
+    const whiteRestCnt = cleanRest.filter(p => !redSetChk.has(p)).length;
+    if (redRestCnt === 0 && whiteRestCnt === 0) {
+      showToast("このラウンドに組み替え可能な休憩者がいません");
+      return;
+    }
+  }
+
   if (!isNum && isMatchValidOf(sess, id)) {
     if (!confirm(`第${r}ラウンド・${m.court} はスコア入力済みです。\n組み替えるとこのコートのスコアはクリアされます。続行しますか？`)) {
       return;
@@ -8387,7 +8648,7 @@ function reshuffleSingleCourt(r, cIdx) {
   const gRule = isNum ? "none" : (sess.config.genderRule || "none");
   const mGenders = appState.memberGenders || {};
   const oldMk = matchupKey(m.p1, m.p2);
-  const origRestSet = new Set(roundObj.rest || []);
+  const origRestSet = new Set(cleanRest);
   const pinnedList = isNum ? [] : (sess.config.fixedPairs || []).filter(fp => fp.p1 && fp.p2 && fp.p1 !== fp.p2 && (parseInt(fp.count, 10) || 0) === 0);
 
   // セッション内の出場数・ペア重複・対戦重複を集計（当該試合を除く）
@@ -8436,84 +8697,82 @@ function reshuffleSingleCourt(r, cIdx) {
   };
 
   if (rshMode === "court_shuffle") {
+    // 選択したコート内の4名のみ（ペア組み替えのみ）
     const [a, b] = m.p1;
     const [c, d] = m.p2;
     const alts = [
-      { p1: [a, c], p2: [b, d], rest: [...(roundObj.rest || [])] },
-      { p1: [a, d], p2: [b, c], rest: [...(roundObj.rest || [])] }
+      { p1: [a, c], p2: [b, d] },
+      { p1: [a, d], p2: [b, c] }
     ].filter(cand => matchupKey(cand.p1, cand.p2) !== oldMk);
-    bestCand = alts.length ? alts[Math.floor(Math.random() * alts.length)] : { p1: [a, c], p2: [b, d], rest: [...(roundObj.rest || [])] };
+    bestCand = alts.length ? alts[Math.floor(Math.random() * alts.length)] : { p1: [a, c], p2: [b, d] };
   } else if (rshMode === "random") {
     if (isTeam) {
       const redSet = new Set(sess.config.teams?.red || []);
-      const redPool = [...m.p1, ...(roundObj.rest || []).filter(p => redSet.has(p))];
-      const whitePool = [...m.p2, ...(roundObj.rest || []).filter(p => !redSet.has(p))];
+      const redPool = Array.from(new Set([...m.p1, ...cleanRest.filter(p => redSet.has(p))]));
+      const whitePool = Array.from(new Set([...m.p2, ...cleanRest.filter(p => !redSet.has(p))]));
       if (redPool.length < 2 || whitePool.length < 2) { showToast("組み替え可能なメンバーが不足しています"); return; }
       for (let t = 0; t < 30; t++) {
         const rShuf = shuffle(redPool), wShuf = shuffle(whitePool);
-        const cand = { p1: rShuf.slice(0, 2), p2: wShuf.slice(0, 2), rest: [...rShuf.slice(2), ...wShuf.slice(2)] };
+        const cand = { p1: rShuf.slice(0, 2), p2: wShuf.slice(0, 2) };
         bestCand = cand;
         if (matchupKey(cand.p1, cand.p2) !== oldMk) break;
       }
     } else {
-      const pool = [...m.p1, ...m.p2, ...(roundObj.rest || [])];
+      const pool = [...court4, ...cleanRest];
       if (pool.length < 4) return;
       for (let t = 0; t < 30; t++) {
         const shuf = shuffle(pool);
-        const cand = { p1: [shuf[0], shuf[1]], p2: [shuf[2], shuf[3]], rest: shuf.slice(4) };
+        const cand = { p1: [shuf[0], shuf[1]], p2: [shuf[2], shuf[3]] };
         bestCand = cand;
         if (matchupKey(cand.p1, cand.p2) !== oldMk) break;
       }
     }
   } else if (rshMode === "rating") {
-    const evalRatingCand = (p1, p2, rest) => {
+    const evalRatingCand = (p1, p2) => {
       const samePen = matchupKey(p1, p2) === oldMk ? 50000 : 0;
       const rDiff = Math.abs((getR(p1[0]) + getR(p1[1])) - (getR(p2[0]) + getR(p2[1])));
       const dupPen = ((pairCnt[pairKey(p1[0], p1[1])] || 0) + (pairCnt[pairKey(p2[0], p2[1])] || 0)) * 8;
       const cost = samePen + rDiff * 4000 + dupPen + Math.random() * 5;
-      if (cost < bestCost) { bestCost = cost; bestCand = { p1, p2, rest }; }
+      if (cost < bestCost) { bestCost = cost; bestCand = { p1: [...p1], p2: [...p2] }; }
     };
     if (isTeam) {
       const redSet = new Set(sess.config.teams?.red || []);
-      const redPool = [...m.p1, ...(roundObj.rest || []).filter(p => redSet.has(p))];
-      const whitePool = [...m.p2, ...(roundObj.rest || []).filter(p => !redSet.has(p))];
+      const redPool = Array.from(new Set([...m.p1, ...cleanRest.filter(p => redSet.has(p))]));
+      const whitePool = Array.from(new Set([...m.p2, ...cleanRest.filter(p => !redSet.has(p))]));
       if (redPool.length < 2 || whitePool.length < 2) { showToast("組み替え可能なメンバーが不足しています"); return; }
       if (redPool.length <= 10 && whitePool.length <= 10) {
         for (let i = 0; i < redPool.length; i++) for (let j = i + 1; j < redPool.length; j++) {
           const p1 = [redPool[i], redPool[j]];
-          const rRest = redPool.filter((_, idx) => idx !== i && idx !== j);
           for (let a = 0; a < whitePool.length; a++) for (let b = a + 1; b < whitePool.length; b++) {
             const p2 = [whitePool[a], whitePool[b]];
-            const wRest = whitePool.filter((_, idx) => idx !== a && idx !== b);
-            evalRatingCand(p1, p2, [...rRest, ...wRest]);
+            evalRatingCand(p1, p2);
           }
         }
       } else {
         for (let t = 0; t < 180; t++) {
           const rShuf = shuffle(redPool), wShuf = shuffle(whitePool);
-          evalRatingCand(rShuf.slice(0, 2), wShuf.slice(0, 2), [...rShuf.slice(2), ...wShuf.slice(2)]);
+          evalRatingCand(rShuf.slice(0, 2), wShuf.slice(0, 2));
         }
       }
     } else {
-      const pool = [...m.p1, ...m.p2, ...(roundObj.rest || [])];
+      const pool = [...court4, ...cleanRest];
       if (pool.length < 4) return;
       if (pool.length <= 10) {
         for (let i = 0; i < pool.length; i++)
           for (let j = i + 1; j < pool.length; j++)
             for (let k = j + 1; k < pool.length; k++)
               for (let l = k + 1; l < pool.length; l++) {
-                const rest = pool.filter((_, idx) => idx !== i && idx !== j && idx !== k && idx !== l);
                 const splits = [
                   [[pool[i], pool[j]], [pool[k], pool[l]]],
                   [[pool[i], pool[k]], [pool[j], pool[l]]],
                   [[pool[i], pool[l]], [pool[j], pool[k]]]
                 ];
-                splits.forEach(([p1, p2]) => evalRatingCand(p1, p2, rest));
+                splits.forEach(([p1, p2]) => evalRatingCand(p1, p2));
               }
       } else {
         for (let t = 0; t < 200; t++) {
           const shuf = shuffle(pool);
-          evalRatingCand([shuf[0], shuf[1]], [shuf[2], shuf[3]], shuf.slice(4));
+          evalRatingCand([shuf[0], shuf[1]], [shuf[2], shuf[3]]);
         }
       }
     }
@@ -8536,35 +8795,53 @@ function reshuffleSingleCourt(r, cIdx) {
 
     if (isTeam) {
       const redSet = new Set(sess.config.teams?.red || []);
-      const redPool = [...m.p1, ...(roundObj.rest || []).filter(p => redSet.has(p))];
-      const whitePool = [...m.p2, ...(roundObj.rest || []).filter(p => !redSet.has(p))];
+      const redPool = Array.from(new Set([...m.p1, ...cleanRest.filter(p => redSet.has(p))]));
+      const whitePool = Array.from(new Set([...m.p2, ...cleanRest.filter(p => !redSet.has(p))]));
       if (redPool.length < 2 || whitePool.length < 2) { showToast("組み替え可能なメンバーが不足しています"); return; }
       for (let t = 0; t < 80; t++) {
         const rShuf = shuffle(redPool), wShuf = shuffle(whitePool);
         const p1 = rShuf.slice(0, 2), p2 = wShuf.slice(0, 2);
-        const rest = [...rShuf.slice(2), ...wShuf.slice(2)];
         const cost = evalBalanceCost(p1, p2);
-        if (cost < bestCost) { bestCost = cost; bestCand = { p1, p2, rest }; }
+        if (cost < bestCost) { bestCost = cost; bestCand = { p1, p2 }; }
       }
     } else {
-      const pool = [...m.p1, ...m.p2, ...(roundObj.rest || [])];
+      const pool = [...court4, ...cleanRest];
       if (pool.length < 4) return;
       for (let t = 0; t < 100; t++) {
         const shuf = shuffle(pool);
         const chosen4 = shuf.slice(0, 4);
-        const rest = shuf.slice(4);
         const { p1, p2 } = buildCandidateFromPool(chosen4, true);
         const cost = evalBalanceCost(p1, p2);
-        if (cost < bestCost) { bestCost = cost; bestCand = { p1, p2, rest }; }
+        if (cost < bestCost) { bestCost = cost; bestCand = { p1, p2 }; }
       }
     }
   }
 
   if (!bestCand) return;
+  const cand4 = [...bestCand.p1, ...bestCand.p2];
+  // 安全性ガード：対象プール外の選手や他コート出場者が含まれないことを保証
+  if (new Set(cand4).size !== 4 || cand4.some(p => otherCourtSet.has(p) || !allowedPoolSet.has(p))) {
+    showToast("組み替え候補の検証に失敗しました");
+    return;
+  }
+
   pushUndo(`第${r}R ${m.court} 組替`);
-  m.p1 = bestCand.p1;
-  m.p2 = bestCand.p2;
-  roundObj.rest = bestCand.rest;
+  m.p1 = [...bestCand.p1];
+  m.p2 = [...bestCand.p2];
+
+  // 同ラウンド内の全出場者から roundObj.rest を厳密に再計算（他コート出場者は一切不変）
+  const activeInRound = new Set();
+  roundObj.matches.forEach(mt => {
+    (mt.p1 || []).forEach(p => activeInRound.add(p));
+    (mt.p2 || []).forEach(p => activeInRound.add(p));
+  });
+  const roundPoolOrdered = Array.from(new Set([
+    ...(sess.config.players || []).filter(p => allowedPoolSet.has(p)),
+    ...court4,
+    ...cleanRest
+  ]));
+  roundObj.rest = roundPoolOrdered.filter(p => !activeInRound.has(p));
+
   if (sess.scores && sess.scores[id]) delete sess.scores[id];
   if (isTeam) {
     const r1 = getR(m.p1[0]) + getR(m.p1[1]), r2 = getR(m.p2[0]) + getR(m.p2[1]);
@@ -9354,6 +9631,7 @@ function createPlayerPickerButton(opts) {
     title = "選手を選択", allowClear = false, clearLabel = "選択なしに戻す",
     compact = false, teamMode = false, redSet = new Set(), isNum = false,
     teamButtonClass = "", statusMap = null, usedSet = null, showRateInBtn = false,
+    hideBadgesInBtn = false,
     defaultSort = "", enableRestSort = false,
     onSelect = () => {}
   } = opts || {};
@@ -9369,9 +9647,9 @@ function createPlayerPickerButton(opts) {
     content.innerHTML = `<span class="ppb-placeholder">${escapeHtmlMini(placeholder)}</span>`;
   } else {
     const dispName = isNum ? `${value}番` : value;
-    const g = !isNum ? (appState.memberGenders[value] || "") : "";
+    const g = (!isNum && !hideBadgesInBtn) ? (appState.memberGenders[value] || "") : "";
     const gBadge = g === "M" ? '<span class="gender-badge m">男</span>' : (g === "F" ? '<span class="gender-badge f">女</span>' : "");
-    const tBadge = (teamMode && !isNum)
+    const tBadge = (teamMode && !isNum && !hideBadgesInBtn)
       ? (redSet.has(value) ? '<span class="team-tag red">紅</span>' : '<span class="team-tag white">白</span>')
       : "";
     const rateHtml = (showRateInBtn && !isNum && !appState.hideRatings)
@@ -9688,6 +9966,7 @@ function renderVerifyCourtGrid(players, isNum, isTeam, redSet) {
 
   const bodyRows = ordered.map(p => {
     const rows = getPlayerScheduleRows(cur(), p);
+    const playTotal = rows.filter(r => !r.isRest).length;
     const tag = isTeam ? (redSet.has(p) ? '<span class="team-tag red">紅</span>' : '<span class="team-tag white">白</span>') : "";
     const disp = isNum ? `${p}番` : p;
     const cells = rows.map(r => {
@@ -9695,12 +9974,12 @@ function renderVerifyCourtGrid(players, isNum, isTeam, redSet) {
       if (r.isRest) return `<td class="cg-cell-rest">休</td>`;
       return `<td class="cg-cell-play" title="${escapeHtmlMini(r.court)}">${escapeHtmlMini(shortenCourtName(r.court))}</td>`;
     }).join("");
-    return `<tr><td>${tag}${escapeHtmlMini(disp)}</td>${cells}</tr>`;
+    return `<tr><td>${tag}${escapeHtmlMini(disp)}</td><td class="cg-cell-total">${playTotal}戦</td>${cells}</tr>`;
   }).join("");
 
   tableWrap.innerHTML = `
     <table class="court-grid-table">
-      <thead><tr><th>出場者</th>${headCols}</tr></thead>
+      <thead><tr><th>出場者</th><th class="cg-th-total">計</th>${headCols}</tr></thead>
       <tbody>${bodyRows}</tbody>
     </table>`;
 }
