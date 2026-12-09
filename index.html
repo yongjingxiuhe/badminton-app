@@ -8538,6 +8538,23 @@ document.getElementById("btnExportPptx").onclick = () => {
 // ==========================================
 
 // --- 1. チャット参加リスト一括ペースト登録 ---
+function stripDivisionSuffix(rawName) {
+  const original = String(rawName || "").trim();
+  if (!original) return "";
+  let s = original;
+  // 1. 括弧付きの参加区分サフィックス（例: 永井（AB）, 永井(A), May (B), 永井（ＡＢ））
+  s = s.replace(/[\s\u3000]*[（(][\s\u3000]*(?:[AaＡａ][BbＢｂ]|[BbＢｂ][AaＡａ]|[AaＡａ]|[BbＢｂ])[\s\u3000]*[）)][\s\u3000]*$/, "");
+  // 2. スペース区切りの参加区分サフィックス（例: 永井　AB, May    AB, Max B, 天天 A）
+  s = s.replace(/[\s\u3000]+(?:[AaＡａ][BbＢｂ]|[BbＢｂ][AaＡａ]|[AaＡａ]|[BbＢｂ])[\s\u3000]*$/, "");
+  // 3. スペースなしで末尾に直結した参加区分サフィックス（例: 羽賀AB, 本郷AB, 天天A, 永井Ｂ, MayAB）
+  //    英字名の末尾（Lina, Bob等）を誤除去しないよう、非英字の直後・全角英字・小文字直後の大文字AB/BAのみ対象
+  s = s.replace(/([^A-Za-z])(?:[AaＡａ][BbＢｂ]|[BbＢｂ][AaＡａ]|[AaＡａ]|[BbＢｂ])[\s\u3000]*$/, "$1");
+  s = s.replace(/(?:[Ａａ][Ｂｂ]|[Ｂｂ][Ａａ]|[Ａａ]|[Ｂｂ])[\s\u3000]*$/, "");
+  s = s.replace(/([a-z])(?:AB|BA)[\s\u3000]*$/, "$1");
+  s = s.trim();
+  return s || original;
+}
+
 function parseChatParticipantList(rawText) {
   const lines = String(rawText || "").split(/\r?\n/).map(l => l.trim()).filter(Boolean);
   const parsed = [];
@@ -8551,17 +8568,28 @@ function parseChatParticipantList(rawText) {
       .trim();
     if (!cleaned) continue;
 
+    cleaned = cleaned.replace(/\s*[（(]\s*初(?:参加)?\s*[）)]\s*/g, " ").trim();
+    if (!cleaned) continue;
+
     let gender = "";
-    if (/[\(（\s]*(女|F|女性)[\)）]?$/i.test(cleaned)) {
-      gender = "F";
-      cleaned = cleaned.replace(/[\(（\s]*(女|F|女性)[\)）]?$/i, "").trim();
-    } else if (/[\(（\s]*(男|M|男性)[\)）]?$/i.test(cleaned)) {
-      gender = "M";
-      cleaned = cleaned.replace(/[\(（\s]*(男|M|男性)[\)）]?$/i, "").trim();
+    for (let pass = 0; pass < 3; pass++) {
+      const prev = cleaned;
+      cleaned = cleaned.replace(/[\(（](遅刻|早退|途中|仮|未定)[^\)）]*[\)）]$/g, "").trim();
+      if (!gender) {
+        if (/[\(（\s]*(女|F|女性)[\)）]?$/i.test(cleaned)) {
+          gender = "F";
+          cleaned = cleaned.replace(/[\(（\s]*(女|F|女性)[\)）]?$/i, "").trim();
+        } else if (/[\(（\s]*(男|M|男性)[\)）]?$/i.test(cleaned)) {
+          gender = "M";
+          cleaned = cleaned.replace(/[\(（\s]*(男|M|男性)[\)）]?$/i, "").trim();
+        }
+      }
+      cleaned = stripDivisionSuffix(cleaned);
+      if (cleaned === prev) break;
     }
-    cleaned = cleaned.replace(/[\(（](遅刻|早退|途中|仮|未定)[^\)）]*[\)）]$/g, "").trim();
-    if (!cleaned || seen.has(cleaned)) continue;
-    seen.add(cleaned);
+    const key = cleaned.toLowerCase();
+    if (!cleaned || seen.has(key)) continue;
+    seen.add(key);
     parsed.push({ name: cleaned, gender });
   }
   return parsed;
