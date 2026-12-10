@@ -2755,6 +2755,7 @@ function performUndo() {
   const entry = undoStack.pop();
   try {
     appState = ensureFields(JSON.parse(entry.state));
+    if (typeof syncCalendarViewToDate === "function") syncCalendarViewToDate(appState.current.date);
     saveState();
     renderAll();
     updateUndoBtn();
@@ -5160,9 +5161,61 @@ function confirmUnsavedBeforeSwitch(isForNewGenerate = false) {
   return true;
 }
 
+function syncAttendeesAndTeamsFromSession(sess) {
+  if (!sess || !sess.config) return;
+  const cfg = sess.config;
+  if (cfg.mode === "number") return;
+  if (Array.isArray(cfg.players)) {
+    const uniquePlayers = [];
+    const seen = new Set();
+    cfg.players.forEach(rawName => {
+      const name = typeof rawName === "string" ? rawName.trim() : "";
+      if (!name || seen.has(name)) return;
+      seen.add(name);
+      if (!appState.memberMaster.includes(name)) {
+        appState.memberMaster.push(name);
+      }
+      if (appState.initialRatings[name] === undefined) {
+        appState.initialRatings[name] = DEFAULT_RATING;
+      }
+      uniquePlayers.push(name);
+    });
+    appState.selectedAttendees = uniquePlayers;
+  }
+  if (cfg.mode === "team") {
+    const attSet = new Set(appState.selectedAttendees.filter(p => appState.memberMaster.includes(p)));
+    const rawRed = Array.isArray(cfg.teams && cfg.teams.red) ? cfg.teams.red : [];
+    const rawWhite = Array.isArray(cfg.teams && cfg.teams.white) ? cfg.teams.white : [];
+    const red = [];
+    const white = [];
+    const assigned = new Set();
+    rawRed.forEach(p => {
+      if (attSet.has(p) && !assigned.has(p)) {
+        red.push(p);
+        assigned.add(p);
+      }
+    });
+    rawWhite.forEach(p => {
+      if (attSet.has(p) && !assigned.has(p)) {
+        white.push(p);
+        assigned.add(p);
+      }
+    });
+    appState.selectedAttendees.forEach(p => {
+      if (attSet.has(p) && !assigned.has(p)) {
+        if (red.length <= white.length) red.push(p);
+        else white.push(p);
+        assigned.add(p);
+      }
+    });
+    appState.draftTeams = { red, white };
+  }
+}
+
 function openSessionIntoCurrent(sess, toastMsg) {
   if (!confirmUnsavedBeforeSwitch(false)) return;
   appState.current = ensureFields({ current: deepClone(sess), history: [], plannedSessions: [] }).current;
+  syncAttendeesAndTeamsFromSession(appState.current);
   if (appState.current.date) {
     calSelectedDate = appState.current.date;
     const parts = appState.current.date.split("-");
@@ -6636,11 +6689,11 @@ function renderHistoryTab() {
   const isPlanned = !isSaved && (appState.plannedSessions || []).some(p => p.id === cur().id);
   const isNum = isCurNumberMode();
 
-  let statusText = "未保存";
+  let statusText = done === 0 ? "未保存・未入力（予定保存推奨）" : "未保存";
   let statusColor = "#fde68a";
   if (isNum) { statusText = "記録対象外"; statusColor = "#5eead4"; }
-  else if (isSaved) { statusText = "履歴に登録済"; statusColor = "#86efac"; }
-  else if (isPlanned) { statusText = "予定保管済"; statusColor = "#ddd6fe"; }
+  else if (isSaved) { statusText = done === 0 ? "履歴に登録済（スコア未入力）" : "履歴に登録済"; statusColor = "#86efac"; }
+  else if (isPlanned) { statusText = done === 0 ? "予定保管済（未入力・予定維持推奨）" : "予定保管済"; statusColor = "#ddd6fe"; }
 
   document.getElementById("currentSessionInfo").innerHTML = `
     <div class="stat-pill"><div class="lbl">現在の開催日 / タイトル</div><div class="val" style="font-size:13px;">${escapeHtmlMini(cur().date)}<br>${escapeHtmlMini(cur().config.title)}</div></div>
@@ -6724,6 +6777,17 @@ function renderHistoryTab() {
 }
 document.getElementById("btnSaveToHistory").onclick = () => {
   if (isCurNumberMode()) return;
+  if (countValidMatches(cur()).done === 0) {
+    const ok = confirm(
+      "まだスコアが1試合も入力されていません。\n" +
+      "開催前の予定は『予定として保存』を推奨します。\n\n" +
+      "このまま『開催履歴（実績）』に保存しますか？（『キャンセル』で保存を中止）"
+    );
+    if (!ok) {
+      showToast("履歴への保存を中止しました（「予定として保存」から保管できます）");
+      return;
+    }
+  }
   pushUndo("履歴保存");
   const promoted = saveCurrentToHistoryInternal();
   renderAll();
@@ -6731,10 +6795,13 @@ document.getElementById("btnSaveToHistory").onclick = () => {
 };
 document.getElementById("btnSaveToPlanned").onclick = () => {
   if (isCurNumberMode()) return;
-  pushUndo("予定保存");
+  const wasPlanned = (appState.plannedSessions || []).some(p => p.id === cur().id);
+  pushUndo(wasPlanned ? "予定上書き" : "予定保存");
   saveCurrentToPlannedInternal();
   renderAll();
-  showToast(`📅 「${cur().date} ${cur().config.title}」を予定として保管しました！`);
+  showToast(wasPlanned
+    ? `📅 「${cur().date} ${cur().config.title}」の予定を上書き保存しました！`
+    : `📅 「${cur().date} ${cur().config.title}」を予定として保管しました！`);
 };
 
 
@@ -8185,7 +8252,7 @@ document.getElementById("inpRestoreFile").onchange = (e) => {
     try {
       const p = JSON.parse(r.result);
       if (!p.current || !Array.isArray(p.history)) throw new Error("形式が正しくありません。");
-      if (confirm("バックアップを復元しますか？")) { appState = ensureFields(p); saveState(); renderAll(); showToast("復元しました！"); }
+      if (confirm("バックアップを復元しますか？")) { appState = ensureFields(p); if (typeof syncCalendarViewToDate === "function") syncCalendarViewToDate(appState.current.date); saveState(); renderAll(); showToast("復元しました！"); }
     } catch (err) { alert("復元エラー: " + err.message); }
     e.target.value = "";
   };
