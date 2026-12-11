@@ -365,6 +365,8 @@
   }
   .pred-btn.pred-red { background: rgba(220, 38, 38, 0.25); color: #fca5a5; border-color: rgba(239, 68, 68, 0.65); }
   .pred-btn.pred-white { background: rgba(241, 245, 249, 0.18); color: #f8fafc; border-color: rgba(226, 232, 240, 0.65); }
+  .pred-btn.pred-normal { background: rgba(56, 189, 248, 0.16); color: #bae6fd; border-color: rgba(56, 189, 248, 0.55); }
+  .pred-btn.pred-custom { box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.75); border-color: #facc15; color: #fef08a; background: rgba(234, 179, 8, 0.22); }
   .court-badge { font-size: 11px; font-weight: 800; padding: 0 7px; height: 24px; display: inline-flex; align-items: center; border-radius: 6px; white-space: nowrap; flex-shrink: 0; background: rgba(56, 189, 248, 0.16); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.35); }
   .court-badge.alt { background: rgba(250, 204, 21, 0.14); color: var(--gold); border-color: rgba(250, 204, 21, 0.35); }
   .deuce-badge {
@@ -1273,6 +1275,7 @@
 
 </style>
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 </head>
 <body>
 
@@ -1617,6 +1620,7 @@
               <button class="action-btn btn-secondary btn-small" id="btnCfJsonBtn">CourtFlow JSON読込</button>
               <input type="file" id="inpCfJsonFile" accept=".json,application/json" style="display:none;">
             </div>
+            <div id="cfSyncResultBox" style="display:none;margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(15,23,42,0.55);border:1px solid rgba(56,189,248,0.3);font-size:11px;line-height:1.55;color:#e2e8f0;"></div>
           </div>
           <div class="form-group" style="margin-bottom:8px;">
             <input type="search" id="inpMasterSearch" placeholder="メンバー名・読み・所属で検索...">
@@ -2025,7 +2029,7 @@
 
     <!-- 1. 対戦表の共有 -->
     <details class="acc-card" open>
-      <summary><span>対戦表の共有（PNG画像・テキスト）</span></summary>
+      <summary><span>対戦表の共有（PNG画像・PDF・テキスト）</span></summary>
       <div class="acc-body">
         <label class="toggle-row">
           <span>画像・テキストにチャレンジ演出を表示する</span>
@@ -2036,6 +2040,7 @@
           <button class="action-btn btn-secondary" id="btnCopyScheduleText">📋 対戦表テキストコピー</button>
         </div>
         <button class="action-btn btn-teal" id="btnExportPlayerSchedulesPngExport">🖼️ 全選手のスケジュールをPNG作成・保存</button>
+        <button class="action-btn btn-primary" id="btnExportScoreSheetPdf">📄 印刷用スコアシート（PDF）を作成</button>
         <div class="img-preview-wrap" id="imgPreviewWrap">
           <p class="note" style="margin-bottom:6px;">対戦表プレビュー（長押しでも保存できます）</p>
           <img id="scheduleImgPreview" alt="対戦表画像">
@@ -2155,6 +2160,10 @@
           <label class="field-label" for="pptxSubTitle">サブタイトル・会場・送別メッセージ（任意）</label>
           <input type="text" id="pptxSubTitle" placeholder="例：＠Luohu / 日本でもお元気で！">
         </div>
+        <div class="form-group">
+          <label class="field-label" for="pptxUserPredLabel">予想者ラベル（任意・空欄時は「幹事予想」）</label>
+          <input type="text" id="pptxUserPredLabel" value="幹事予想" placeholder="例：幹事予想 / 主催予想 / HOST PICK">
+        </div>
         <label class="toggle-row">
           <span>写真差し込み用スライド（集合写真・余興等）を含める</span>
           <input type="checkbox" id="chkPptxPhotoSlots" checked>
@@ -2168,11 +2177,11 @@
           <input type="checkbox" id="chkPptxSpecialAwards" checked>
         </label>
         <label class="toggle-row">
-          <span>各試合にレート事前予想＆的中率を表示する</span>
+          <span>各試合にAI予想・幹事予想（設定ラベル）＆的中率を表示する</span>
           <input type="checkbox" id="chkPptxShowPred" checked>
         </label>
         <label class="toggle-row">
-          <span>各試合を3枚構成（予想→結果→点数）で出力する</span>
+          <span>ステップ出力（各試合3枚＋中間発表・最終結果を伏せ→オープン2枚）</span>
           <input type="checkbox" id="chkPptxStepByStep" checked>
         </label>
         <button class="action-btn btn-red" id="btnExportPptx" style="margin-bottom:0;">📥 結果発表PPTXを作成・ダウンロード</button>
@@ -2568,6 +2577,9 @@ let appState = {
   memberTeams: {},
   memberGenders: {},
   memberReadings: {},
+  memberUpdatedAt: {},
+  memberMergeHistory: [],
+  memberCfIds: {},
   selectedAttendees: [...DEFAULT_PLAYERS],
   lastAttendees: [...DEFAULT_PLAYERS],
   initialRatings: {},
@@ -2627,24 +2639,40 @@ function ensureFields(state) {
     if (!Array.isArray(cfg.reservedMatches)) cfg.reservedMatches = [];
     if (typeof cfg.progressivePairing !== "boolean") cfg.progressivePairing = false;
   };
+  const migrateLegacyPreds = (sched) => {
+    (sched || []).forEach(item => {
+      (item.matches || []).forEach(m => {
+        if ((m.userPred !== 1 && m.userPred !== 2) && (m.pred === 1 || m.pred === 2)) {
+          m.userPred = m.pred;
+        }
+      });
+    });
+  };
   if (!isValidIsoDate(state.current.date)) state.current.date = todayStr();
   fixCfg(state.current.config);
+  migrateLegacyPreds(state.current.schedule);
   if (state.current.geminiAnalysis === undefined) state.current.geminiAnalysis = null;
   if (!Array.isArray(state.history)) state.history = [];
   state.history.forEach(h => {
     fixCfg(h.config);
+    migrateLegacyPreds(h.schedule);
     if (h.geminiAnalysis === undefined) h.geminiAnalysis = null;
   });
   if (!Array.isArray(state.plannedSessions)) state.plannedSessions = [];
   state.plannedSessions.forEach(ps => {
     fixCfg(ps.config);
+    migrateLegacyPreds(ps.schedule);
     if (ps.geminiAnalysis === undefined) ps.geminiAnalysis = null;
   });
   if (!state.draftTeams) state.draftTeams = deepClone(state.current.config.teams);
   if (!Array.isArray(state.memberMaster)) state.memberMaster = [...(state.current.config.players || DEFAULT_PLAYERS)];
   if (!state.memberTeams || typeof state.memberTeams !== "object") state.memberTeams = {};
+  if (typeof state.pptxUserPredLabel !== "string") state.pptxUserPredLabel = "幹事予想";
   if (!state.memberGenders || typeof state.memberGenders !== "object") state.memberGenders = {};
   if (!state.memberReadings || typeof state.memberReadings !== "object") state.memberReadings = {};
+  if (!state.memberUpdatedAt || typeof state.memberUpdatedAt !== "object") state.memberUpdatedAt = {};
+  if (!Array.isArray(state.memberMergeHistory)) state.memberMergeHistory = [];
+  if (!state.memberCfIds || typeof state.memberCfIds !== "object") state.memberCfIds = {};
   if (!Array.isArray(state.selectedAttendees)) state.selectedAttendees = [...(state.current.config.players || [])];
   if (!Array.isArray(state.lastAttendees)) state.lastAttendees = [...state.selectedAttendees];
   if (!state.initialRatings) state.initialRatings = {};
@@ -2806,13 +2834,90 @@ function showToast(msg) {
 }
 
 // ==========================================
-// GLOBAL MEMBER RENAME
+// MEMBER TIMESTAMP & MERGE HISTORY HELPERS
+// ==========================================
+function parseTimestampMs(val) {
+  if (typeof val === "number" && isFinite(val) && val > 0) return Math.floor(val);
+  if (typeof val === "string" && val.trim()) {
+    const n = Number(val);
+    if (isFinite(n) && n > 0) return Math.floor(n);
+    const parsed = Date.parse(val);
+    if (!isNaN(parsed) && parsed > 0) return parsed;
+  }
+  return 0;
+}
+
+function getMemberMetaTs(name, field) {
+  if (!name || !appState.memberUpdatedAt || typeof appState.memberUpdatedAt !== "object") return 0;
+  const entry = appState.memberUpdatedAt[name];
+  if (!entry) return 0;
+  if (typeof entry === "number") return parseTimestampMs(entry);
+  if (typeof entry !== "object") return 0;
+  const base = parseTimestampMs(entry.updatedAt);
+  if (field === "reading" || field === "gender" || field === "skill") {
+    const fTs = parseTimestampMs(entry[field + "At"]);
+    return fTs > 0 ? fTs : base;
+  }
+  return Math.max(base, parseTimestampMs(entry.readingAt), parseTimestampMs(entry.genderAt), parseTimestampMs(entry.skillAt));
+}
+
+function touchMemberUpdatedAt(name, fields = ["updatedAt"], ts = Date.now()) {
+  if (!name) return;
+  if (!appState.memberUpdatedAt || typeof appState.memberUpdatedAt !== "object") appState.memberUpdatedAt = {};
+  const t = parseTimestampMs(ts) || Date.now();
+  let curEntry = appState.memberUpdatedAt[name];
+  if (typeof curEntry === "number") {
+    const legacyTs = parseTimestampMs(curEntry);
+    curEntry = { updatedAt: legacyTs };
+  } else if (!curEntry || typeof curEntry !== "object") {
+    curEntry = { updatedAt: 0 };
+  }
+  curEntry.updatedAt = Math.max(parseTimestampMs(curEntry.updatedAt), t);
+  (Array.isArray(fields) ? fields : [fields]).forEach(f => {
+    if (f === "reading" || f === "gender" || f === "skill") {
+      curEntry[f + "At"] = Math.max(parseTimestampMs(curEntry[f + "At"]), t);
+    }
+  });
+  appState.memberUpdatedAt[name] = curEntry;
+}
+
+function touchMatchPlayersSkillAt(r, cIdx, ts = Date.now()) {
+  if (isCurNumberMode()) return;
+  const roundObj = (cur().schedule || []).find(it => it.r === r);
+  const m = roundObj && roundObj.matches && roundObj.matches[cIdx];
+  if (!m) return;
+  const players = [...(m.p1 || []), ...(m.p2 || [])].filter(Boolean);
+  players.forEach(p => touchMemberUpdatedAt(p, ["skill"], ts));
+}
+
+function recordMergeHistory(fromName, toName, ts = Date.now()) {
+  const from = String(fromName || "").trim();
+  const to = String(toName || "").trim();
+  if (!from || !to || from === to) return;
+  if (!Array.isArray(appState.memberMergeHistory)) appState.memberMergeHistory = [];
+  const at = parseTimestampMs(ts) || Date.now();
+  const existing = appState.memberMergeHistory.find(h => h && h.from === from && h.to === to);
+  if (existing) {
+    existing.at = Math.max(parseTimestampMs(existing.at), at);
+  } else {
+    appState.memberMergeHistory.push({ from, to, at });
+  }
+  if (appState.memberMergeHistory.length > 300) {
+    appState.memberMergeHistory = appState.memberMergeHistory.slice(-300);
+  }
+}
+
+// ==========================================
+// GLOBAL MEMBER RENAME & MERGE
 // ==========================================
 function renameMemberGlobally(oldName, newName) {
   const nn = (newName || "").trim();
   if (!nn || nn === oldName) return false;
   if (appState.memberMaster.includes(nn)) {
-    alert(`「${nn}」はすでに登録されています。別の名前を入力してください。`);
+    if (confirm(`「${nn}」はすでに登録されています。
+「${oldName}」の全履歴・戦績・予定を「${nn}」へ統合（マージ）しますか？`)) {
+      return mergeMemberGlobally(oldName, nn);
+    }
     return false;
   }
   const repArr = (arr) => Array.isArray(arr) ? arr.map(x => x === oldName ? nn : x) : arr;
@@ -2831,6 +2936,7 @@ function renameMemberGlobally(oldName, newName) {
     });
   };
 
+  const now = Date.now();
   pushUndo(`改名(${oldName}→${nn})`);
   appState.memberMaster = repArr(appState.memberMaster);
   appState.selectedAttendees = repArr(appState.selectedAttendees);
@@ -2855,9 +2961,25 @@ function renameMemberGlobally(oldName, newName) {
     appState.memberReadings[nn] = appState.memberReadings[oldName];
     delete appState.memberReadings[oldName];
   }
+  if (appState.memberUpdatedAt && appState.memberUpdatedAt[oldName] !== undefined) {
+    appState.memberUpdatedAt[nn] = appState.memberUpdatedAt[oldName];
+    delete appState.memberUpdatedAt[oldName];
+  }
+  if (appState.memberCfIds && appState.memberCfIds[oldName] !== undefined) {
+    appState.memberCfIds[nn] = appState.memberCfIds[oldName];
+    delete appState.memberCfIds[oldName];
+  }
+  touchMemberUpdatedAt(nn, ["updatedAt"], now);
+  recordMergeHistory(oldName, nn, now);
+
   repSess(appState.current);
   appState.history.forEach(repSess);
   (appState.plannedSessions || []).forEach(repSess);
+  (draftFixedPairs || []).forEach(fp => { if (fp.p1 === oldName) fp.p1 = nn; if (fp.p2 === oldName) fp.p2 = nn; });
+  (draftRelations || []).forEach(rl => { if (rl.p1 === oldName) rl.p1 = nn; if (rl.p2 === oldName) rl.p2 = nn; });
+  (draftProtagonists || []).forEach(pr => { if (pr.player === oldName) pr.player = nn; });
+  (draftReservedMatches || []).forEach(rm => { rm.p1 = repArr(rm.p1); rm.p2 = repArr(rm.p2); });
+
   if (selectedAffinityPlayer === oldName) selectedAffinityPlayer = nn;
   if (selectedChartPlayer === oldName) selectedChartPlayer = nn;
   if (selectedVerifySearchPlayer === oldName) selectedVerifySearchPlayer = nn;
@@ -2867,6 +2989,209 @@ function renameMemberGlobally(oldName, newName) {
   saveState();
   renderAll();
   showToast(`「${oldName}」を「${nn}」へ一括変更しました`);
+  return true;
+}
+
+function mergeMemberGlobally(oldName, targetName, opts = {}) {
+  const { recordHistory = true, silent = false, skipUndo = false, ts = Date.now() } = opts || {};
+  const src = String(oldName || "").trim();
+  const dst = String(targetName || "").trim();
+  if (!src || !dst || src === dst) return false;
+
+  const hasInSession = (sess) => {
+    if (!sess || !sess.config) return false;
+    const c = sess.config;
+    if ((c.players || []).includes(src)) return true;
+    if (c.teams && ((c.teams.red || []).includes(src) || (c.teams.white || []).includes(src))) return true;
+    if ((c.fixedPairs || []).some(fp => fp.p1 === src || fp.p2 === src)) return true;
+    if ((c.relations || []).some(rl => rl.p1 === src || rl.p2 === src)) return true;
+    if ((c.protagonists || []).some(pr => pr.player === src)) return true;
+    if ((c.reservedMatches || []).some(rm => (rm.p1 || []).includes(src) || (rm.p2 || []).includes(src))) return true;
+    return (sess.schedule || []).some(it =>
+      (it.rest || []).includes(src) || (it.matches || []).some(m => (m.p1 || []).includes(src) || (m.p2 || []).includes(src))
+    );
+  };
+
+  const existsAnywhere =
+    appState.memberMaster.includes(src) ||
+    appState.selectedAttendees.includes(src) ||
+    appState.lastAttendees.includes(src) ||
+    appState.initialRatings[src] !== undefined ||
+    appState.memberTeams[src] !== undefined ||
+    appState.memberGenders[src] !== undefined ||
+    appState.memberReadings[src] !== undefined ||
+    hasInSession(appState.current) ||
+    (appState.history || []).some(hasInSession) ||
+    (appState.plannedSessions || []).some(hasInSession);
+
+  if (!existsAnywhere) return false;
+
+  const now = parseTimestampMs(ts) || Date.now();
+  if (!skipUndo) pushUndo(`メンバー統合(${src}→${dst})`);
+
+  const repDedup = (arr) => {
+    if (!Array.isArray(arr)) return arr;
+    const out = [];
+    const seen = new Set();
+    arr.forEach(x => {
+      const v = x === src ? dst : x;
+      if (!seen.has(v)) { seen.add(v); out.push(v); }
+    });
+    return out;
+  };
+  const repRaw = (arr) => Array.isArray(arr) ? arr.map(x => x === src ? dst : x) : arr;
+  const mergeTeamsObj = (teams) => {
+    if (!teams) return;
+    const dstOriginallyRed = (teams.red || []).includes(dst);
+    const dstOriginallyWhite = (teams.white || []).includes(dst);
+    teams.red = repDedup(teams.red || []);
+    teams.white = repDedup(teams.white || []);
+    if (teams.red.includes(dst) && teams.white.includes(dst)) {
+      if (dstOriginallyWhite && !dstOriginallyRed) {
+        teams.red = teams.red.filter(x => x !== dst);
+      } else {
+        teams.white = teams.white.filter(x => x !== dst);
+      }
+    }
+  };
+  const cleanPairList = (arr, isRel) => {
+    if (!Array.isArray(arr)) return [];
+    const out = [];
+    const seen = new Set();
+    arr.forEach(item => {
+      const p1 = item.p1 === src ? dst : item.p1;
+      const p2 = item.p2 === src ? dst : item.p2;
+      if (p1 && p2 && p1 === p2) return;
+      const key = isRel ? `${[p1, p2].sort().join("|")}|${item.type || ""}` : `${[p1, p2].sort().join("|")}|${item.count || 0}`;
+      if (p1 && p2 && seen.has(key)) return;
+      if (p1 && p2) seen.add(key);
+      out.push({ ...item, p1, p2 });
+    });
+    return out;
+  };
+  const cleanProts = (arr) => {
+    if (!Array.isArray(arr)) return [];
+    const out = [];
+    const seen = new Set();
+    arr.forEach(pr => {
+      const pl = pr.player === src ? dst : pr.player;
+      if (pl && seen.has(pl)) return;
+      if (pl) seen.add(pl);
+      out.push({ ...pr, player: pl });
+    });
+    return out;
+  };
+  const mergeSess = (sess) => {
+    if (!sess || !sess.config) return;
+    const c = sess.config;
+    c.players = repDedup(c.players);
+    if (c.teams) mergeTeamsObj(c.teams);
+    c.fixedPairs = cleanPairList(c.fixedPairs, false);
+    c.relations = cleanPairList(c.relations, true);
+    c.protagonists = cleanProts(c.protagonists);
+    (c.reservedMatches || []).forEach(rm => {
+      rm.p1 = repRaw(rm.p1);
+      rm.p2 = repRaw(rm.p2);
+    });
+    (sess.schedule || []).forEach(item => {
+      item.rest = repDedup(item.rest);
+      (item.matches || []).forEach(m => {
+        m.p1 = repRaw(m.p1);
+        m.p2 = repRaw(m.p2);
+      });
+    });
+  };
+
+  // Master & attendee arrays
+  if (appState.memberMaster.includes(dst)) {
+    appState.memberMaster = appState.memberMaster.filter(x => x !== src);
+  } else {
+    appState.memberMaster = repDedup(appState.memberMaster);
+    if (!appState.memberMaster.includes(dst)) appState.memberMaster.push(dst);
+  }
+  appState.selectedAttendees = repDedup(appState.selectedAttendees);
+  appState.lastAttendees = repDedup(appState.lastAttendees);
+  if (appState.draftTeams) mergeTeamsObj(appState.draftTeams);
+
+  // Merge metadata (prefer non-empty, or newer timestamp when both exist)
+  const srcTs = getMemberMetaTs(src);
+  const dstTs = getMemberMetaTs(dst);
+
+  if (appState.initialRatings[src] !== undefined) {
+    if (appState.initialRatings[dst] === undefined || getMemberMetaTs(src, "skill") > getMemberMetaTs(dst, "skill")) {
+      appState.initialRatings[dst] = appState.initialRatings[src];
+    }
+    delete appState.initialRatings[src];
+  }
+  if (appState.memberTeams[src]) {
+    if (!appState.memberTeams[dst] || srcTs > dstTs) {
+      appState.memberTeams[dst] = appState.memberTeams[src];
+    }
+  }
+  delete appState.memberTeams[src];
+
+  if (appState.memberGenders[src]) {
+    if (!appState.memberGenders[dst] || getMemberMetaTs(src, "gender") > getMemberMetaTs(dst, "gender")) {
+      appState.memberGenders[dst] = appState.memberGenders[src];
+    }
+  }
+  delete appState.memberGenders[src];
+
+  if (appState.memberReadings[src]) {
+    if (!appState.memberReadings[dst] || getMemberMetaTs(src, "reading") > getMemberMetaTs(dst, "reading")) {
+      appState.memberReadings[dst] = appState.memberReadings[src];
+    }
+  }
+  delete appState.memberReadings[src];
+
+  if (!appState.memberCfIds || typeof appState.memberCfIds !== "object") appState.memberCfIds = {};
+  if (appState.memberCfIds[src] && !appState.memberCfIds[dst]) {
+    appState.memberCfIds[dst] = appState.memberCfIds[src];
+  }
+  delete appState.memberCfIds[src];
+
+  // Merge timestamps
+  const mergedReadingAt = Math.max(getMemberMetaTs(dst, "reading"), getMemberMetaTs(src, "reading"));
+  const mergedGenderAt = Math.max(getMemberMetaTs(dst, "gender"), getMemberMetaTs(src, "gender"));
+  const mergedSkillAt = Math.max(getMemberMetaTs(dst, "skill"), getMemberMetaTs(src, "skill"));
+  const mergedBaseAt = Math.max(dstTs, srcTs, now);
+  if (!appState.memberUpdatedAt || typeof appState.memberUpdatedAt !== "object") appState.memberUpdatedAt = {};
+  appState.memberUpdatedAt[dst] = {
+    updatedAt: mergedBaseAt,
+    readingAt: mergedReadingAt,
+    genderAt: mergedGenderAt,
+    skillAt: mergedSkillAt
+  };
+  delete appState.memberUpdatedAt[src];
+
+  // Merge all sessions
+  mergeSess(appState.current);
+  (appState.history || []).forEach(mergeSess);
+  (appState.plannedSessions || []).forEach(mergeSess);
+
+  // Merge live drafts & filters
+  draftFixedPairs = cleanPairList(draftFixedPairs, false);
+  draftRelations = cleanPairList(draftRelations, true);
+  draftProtagonists = cleanProts(draftProtagonists);
+  (draftReservedMatches || []).forEach(rm => {
+    rm.p1 = repRaw(rm.p1);
+    rm.p2 = repRaw(rm.p2);
+  });
+
+  if (selectedAffinityPlayer === src) selectedAffinityPlayer = dst;
+  if (selectedChartPlayer === src) selectedChartPlayer = dst;
+  if (selectedVerifySearchPlayer === src) selectedVerifySearchPlayer = dst;
+  if (selectedScoreSearchPlayer === src) selectedScoreSearchPlayer = dst;
+  if (pairPlayerFilter === src) pairPlayerFilter = dst;
+
+  if (recordHistory) recordMergeHistory(src, dst, now);
+
+  if (!silent) {
+    saveState();
+    refreshRatingsCache();
+    renderAll();
+    showToast(`「${src}」を「${dst}」へ統合しました（戦績・履歴保持）`);
+  }
   return true;
 }
 
@@ -3993,12 +4318,17 @@ function createMatchCard(r, cIdx, m) {
   const tag1 = isTeam ? '<span class="team-tag red">紅組</span>' : '';
   const tag2 = isTeam ? '<span class="team-tag white">白組</span>' : '';
 
-  if (isTeam && !m.pred) {
-    m.pred = Math.abs(r1 - r2) >= 0.05 ? (r1 > r2 ? 1 : 2) : (Math.random() < 0.5 ? 1 : 2);
-  }
-  const predBtnHtml = isTeam
-    ? `<button class="pred-btn ${m.pred === 1 ? 'pred-red' : 'pred-white'}" data-pred="${r}_${cIdx}">予想:${m.pred === 1 ? '紅' : '白'}</button>`
-    : '';
+  ensureMatchPredictions(m, cachedRatings.ratings);
+  const predSideTxt = (side) => isTeam ? (side === 1 ? "紅" : "白") : (side === 1 ? "P1" : "P2");
+  const isCustomPred = m.userPred !== m.aiPred;
+  const predBaseCls = isTeam ? (m.userPred === 1 ? "pred-red" : "pred-white") : "pred-normal";
+  const predLabel = isCustomPred
+    ? `幹事:${predSideTxt(m.userPred)} (AI:${predSideTxt(m.aiPred)})`
+    : `予想:${predSideTxt(m.userPred)}`;
+  const predTitle = isCustomPred
+    ? `タップで予想を切替（現在: 幹事=${predSideTxt(m.userPred)} / AI=${predSideTxt(m.aiPred)}）`
+    : `タップで予想を切替（現在: AI予想と同じ ${predSideTxt(m.userPred)}）`;
+  const predBtnHtml = `<button class="pred-btn ${predBaseCls}${isCustomPred ? ' pred-custom' : ''}" data-pred="${r}_${cIdx}" title="${predTitle}">${predLabel}</button>`;
 
   const card = document.createElement("div");
   card.className = "match-card" + (valid ? " completed" : "") + (isDeuceSituation ? " deuce-active" : "");
@@ -4044,7 +4374,9 @@ function createMatchCard(r, cIdx, m) {
   if (predBtn) {
     predBtn.onclick = () => {
       pushUndo(`第${r}R 予想切替`);
-      m.pred = (m.pred === 1) ? 2 : 1;
+      ensureMatchPredictions(m, cachedRatings.ratings);
+      m.userPred = (m.userPred === 1) ? 2 : 1;
+      m.pred = m.userPred;
       saveState();
       updateUIKeepScroll();
     };
@@ -4055,12 +4387,13 @@ function createMatchCard(r, cIdx, m) {
   card.querySelector(`[data-edit="${r}_${cIdx}"]`).onclick = () => openEditMatchModal(r, cIdx);
   const delMatchBtn = card.querySelector(`[data-delmatch="${r}_${cIdx}"]`);
   if (delMatchBtn) delMatchBtn.onclick = () => deleteManualMatch(r, cIdx);
-  card.querySelector(`[data-clear="${id}"]`).onclick = () => { pushUndo(`第${r}R スコアクリア`); delete cur().scores[id]; saveState(); updateUIKeepScroll(); };
+  card.querySelector(`[data-clear="${id}"]`).onclick = () => { pushUndo(`第${r}R スコアクリア`); delete cur().scores[id]; touchMatchPlayersSkillAt(r, cIdx); saveState(); updateUIKeepScroll(); };
   card.querySelectorAll("[data-setpts]").forEach(btn => {
     btn.onclick = () => {
       pushUndo(`第${r}R スコア入力`);
       if (!cur().scores[id]) cur().scores[id] = { s1: "", s2: "" };
       cur().scores[id][btn.dataset.side] = String(btn.dataset.val);
+      touchMatchPlayersSkillAt(r, cIdx);
       saveState(); updateUIKeepScroll();
     };
   });
@@ -4082,6 +4415,7 @@ function createMatchCard(r, cIdx, m) {
       if (cur().scores[id].s1 === "" && cur().scores[id].s2 === "") {
         delete cur().scores[id];
       }
+      touchMatchPlayersSkillAt(r, cIdx);
       saveState(); updateUIKeepScroll();
     };
   });
@@ -4434,11 +4768,86 @@ function renderSetupForm() {
 function renderAllOptionLists() {
   renderTeamSetupUI(); renderFixedPairsUI(); renderRelationsUI(); renderProtagonistsUI(); renderReservedMatchesUI();
 }
+function syncSetupFormToCurrentConfig({ save = true } = {}) {
+  const sess = cur();
+  if (!sess || !sess.config) return;
+  const cfg = sess.config;
+  const hasSchedule = Array.isArray(sess.schedule) && sess.schedule.length > 0;
+
+  const dateEl = document.getElementById("inpDate");
+  if (dateEl && isValidIsoDate((dateEl.value || "").trim())) {
+    sess.date = dateEl.value.trim();
+  }
+  const titleEl = document.getElementById("inpTitle");
+  if (titleEl) {
+    const t = titleEl.value.trim();
+    cfg.title = t || formatDateSlash(sess.date || todayStr());
+  }
+  const roundsEl = document.getElementById("inpRounds");
+  if (roundsEl) {
+    const parsedR = parseInt(roundsEl.value, 10);
+    if (!isNaN(parsedR)) {
+      if (selectedGenMode === "manual" && parsedR === 0 && !hasSchedule) {
+        cfg.rounds = 0;
+      } else {
+        cfg.rounds = Math.max(1, Math.min(30, parsedR));
+      }
+    }
+  }
+  const courtsEl = document.getElementById("inpCourts");
+  if (courtsEl) {
+    cfg.courts = parseCourtsText(courtsEl.value);
+  }
+
+  cfg.mode = selectedGenMode || cfg.mode || "random";
+  cfg.teamSubMode = selectedTeamSubMode || cfg.teamSubMode || "random";
+  cfg.matchPoints = selectedSetupPts === 15 ? 15 : 21;
+  cfg.deuceRule = selectedDeuceRule === "cap" ? "cap" : "deuce";
+  cfg.optPreset = selectedOptPreset || "balanced";
+  const chkProg = document.getElementById("chkProgressivePairing");
+  if (chkProg) selectedProgressivePairing = !!chkProg.checked;
+  cfg.progressivePairing = cfg.mode === "number" ? false : !!selectedProgressivePairing;
+  cfg.genderRule = cfg.mode === "number" ? "none" : (selectedGenderRule || "none");
+
+  if (cfg.mode !== "number") {
+    cfg.fixedPairs = deepClone(draftFixedPairs || []);
+    cfg.relations = deepClone(draftRelations || []);
+    cfg.protagonists = deepClone(draftProtagonists || []);
+    cfg.reservedMatches = deepClone(draftReservedMatches || []);
+
+    const attendees = appState.selectedAttendees.filter(p => appState.memberMaster.includes(p));
+    if (!hasSchedule) {
+      cfg.players = [...attendees];
+    } else {
+      const scheduledPlayers = new Set();
+      sess.schedule.forEach(it => {
+        (it.matches || []).forEach(m => {
+          (m.p1 || []).forEach(p => { if (p) scheduledPlayers.add(p); });
+          (m.p2 || []).forEach(p => { if (p) scheduledPlayers.add(p); });
+        });
+        (it.rest || []).forEach(p => { if (p) scheduledPlayers.add(p); });
+      });
+      const attSet = new Set(attendees);
+      let allScheduledIncluded = true;
+      scheduledPlayers.forEach(p => { if (!attSet.has(p)) allScheduledIncluded = false; });
+      if (allScheduledIncluded && attendees.length > 0) {
+        cfg.players = [...attendees];
+      }
+    }
+
+    if (cfg.mode === "team") {
+      syncDraftTeamsWithAttendees();
+      cfg.teams = deepClone(appState.draftTeams || { red: [], white: [] });
+    }
+  }
+  if (save) saveState();
+}
+
 function updateSetupPtsUI() { document.querySelectorAll("[data-setuppts]").forEach(b => b.classList.toggle("active", Number(b.dataset.setuppts) === selectedSetupPts)); }
-document.querySelectorAll("[data-setuppts]").forEach(b => { b.onclick = () => { selectedSetupPts = Number(b.dataset.setuppts); updateSetupPtsUI(); updateSetupSummaryBadges(); }; });
+document.querySelectorAll("[data-setuppts]").forEach(b => { b.onclick = () => { selectedSetupPts = Number(b.dataset.setuppts); updateSetupPtsUI(); updateSetupSummaryBadges(); syncSetupFormToCurrentConfig(); }; });
 
 function updateSetupDeuceUI() { document.querySelectorAll("[data-setupdeuce]").forEach(b => b.classList.toggle("active", b.dataset.setupdeuce === selectedDeuceRule)); }
-document.querySelectorAll("[data-setupdeuce]").forEach(b => { b.onclick = () => { selectedDeuceRule = b.dataset.setupdeuce; updateSetupDeuceUI(); updateSetupSummaryBadges(); }; });
+document.querySelectorAll("[data-setupdeuce]").forEach(b => { b.onclick = () => { selectedDeuceRule = b.dataset.setupdeuce; updateSetupDeuceUI(); updateSetupSummaryBadges(); syncSetupFormToCurrentConfig(); }; });
 
 function updateOptPresetUI() {
   document.querySelectorAll("[data-optpreset]").forEach(b => b.classList.toggle("active", b.dataset.optpreset === selectedOptPreset));
@@ -4448,10 +4857,10 @@ function updateOptPresetUI() {
   else if (selectedOptPreset === "competitive") desc.textContent = "ペアのレート合計差と性別ルール・共演希望の厳守を最優先にします（紅白戦・大会向け）。";
   else desc.textContent = "出場均等・連続休憩ゼロ・重複回避・実力差を総合的にバランス最適化します。";
 }
-document.querySelectorAll("[data-optpreset]").forEach(b => { b.onclick = () => { selectedOptPreset = b.dataset.optpreset; updateOptPresetUI(); }; });
+document.querySelectorAll("[data-optpreset]").forEach(b => { b.onclick = () => { selectedOptPreset = b.dataset.optpreset; updateOptPresetUI(); syncSetupFormToCurrentConfig(); }; });
 
 function updateTeamSubUI() { document.querySelectorAll("[data-teamsub]").forEach(b => b.classList.toggle("active", b.dataset.teamsub === selectedTeamSubMode)); }
-document.querySelectorAll("[data-teamsub]").forEach(b => { b.onclick = () => { selectedTeamSubMode = b.dataset.teamsub; updateTeamSubUI(); }; });
+document.querySelectorAll("[data-teamsub]").forEach(b => { b.onclick = () => { selectedTeamSubMode = b.dataset.teamsub; updateTeamSubUI(); syncSetupFormToCurrentConfig(); }; });
 function updateGenderRuleUI() {
   document.querySelectorAll("[data-genderrule]").forEach(b => b.classList.toggle("active", b.dataset.genderrule === selectedGenderRule));
   const desc = document.getElementById("genderRuleDesc");
@@ -4461,7 +4870,7 @@ function updateGenderRuleUI() {
   else if (selectedGenderRule === "same_gender") desc.textContent = "男ダブ・女ダブの同性ペアおよび同性同士の対戦を優先します。";
   else desc.textContent = "性別による制限なしで組み合わせます。";
 }
-document.querySelectorAll("[data-genderrule]").forEach(b => { b.onclick = () => { selectedGenderRule = b.dataset.genderrule; updateGenderRuleUI(); updateSetupSummaryBadges(); }; });
+document.querySelectorAll("[data-genderrule]").forEach(b => { b.onclick = () => { selectedGenderRule = b.dataset.genderrule; updateGenderRuleUI(); updateSetupSummaryBadges(); syncSetupFormToCurrentConfig(); }; });
 
 function updateNumberCountHint() {
   const n = Math.max(4, Math.min(40, parseInt(document.getElementById("inpNumberPlayers").value, 10) || 8));
@@ -4487,7 +4896,7 @@ function updateGenModeUI() {
   renderReservedMatchesUI();
   updateSetupSummaryBadges();
 }
-document.querySelectorAll("[data-genmode]").forEach(b => { b.onclick = () => { selectedGenMode = b.dataset.genmode; updateGenModeUI(); }; });
+document.querySelectorAll("[data-genmode]").forEach(b => { b.onclick = () => { selectedGenMode = b.dataset.genmode; updateGenModeUI(); syncSetupFormToCurrentConfig(); }; });
 
 function syncDraftTeamsWithAttendees() {
   const attendees = appState.selectedAttendees.filter(p => appState.memberMaster.includes(p)), attSet = new Set(attendees);
@@ -4552,6 +4961,7 @@ function renderTeamSetupUI() {
       chip.onclick = () => {
         if (side === "red") { appState.draftTeams.red = appState.draftTeams.red.filter(x => x !== p); appState.draftTeams.white.push(p); }
         else { appState.draftTeams.white = appState.draftTeams.white.filter(x => x !== p); appState.draftTeams.red.push(p); }
+        if (selectedGenMode === "team") cur().config.teams = deepClone(appState.draftTeams);
         saveState(); renderTeamSetupUI(); renderReservedMatchesUI();
       };
       el.appendChild(chip);
@@ -4570,14 +4980,14 @@ document.querySelectorAll("[data-teamsort]").forEach(btn => {
 document.getElementById("btnAutoAssignTeams").onclick = () => {
   const ps = appState.selectedAttendees.filter(p => appState.memberMaster.includes(p)); if (ps.length < 2) return;
   refreshRatingsCache(); const res = autoAssignTeams(ps, cachedRatings.ratings);
-  appState.draftTeams = { red: res.red, white: res.white }; saveState(); renderTeamSetupUI(); renderReservedMatchesUI();
+  appState.draftTeams = { red: res.red, white: res.white }; if (selectedGenMode === "team") cur().config.teams = deepClone(appState.draftTeams); saveState(); renderTeamSetupUI(); renderReservedMatchesUI();
   const rAvg = res.red.length ? res.redSum / res.red.length : 0;
   const wAvg = res.white.length ? res.whiteSum / res.white.length : 0;
   showToast(`レート均等に自動振り分けしました（平均差 ${Math.abs(rAvg - wAvg).toFixed(2)}）`);
 };
 document.getElementById("btnShuffleTeams").onclick = () => {
   const ps = shuffle(appState.selectedAttendees.filter(p => appState.memberMaster.includes(p))), mid = Math.ceil(ps.length / 2);
-  appState.draftTeams = { red: ps.slice(0, mid), white: ps.slice(mid) }; saveState(); renderTeamSetupUI(); renderReservedMatchesUI();
+  appState.draftTeams = { red: ps.slice(0, mid), white: ps.slice(mid) }; if (selectedGenMode === "team") cur().config.teams = deepClone(appState.draftTeams); saveState(); renderTeamSetupUI(); renderReservedMatchesUI();
   showToast("紅白をランダムに振り分けました");
 };
 document.getElementById("btnAssignByAffil").onclick = () => {
@@ -4588,7 +4998,7 @@ document.getElementById("btnAssignByAffil").onclick = () => {
   if (keys.length < 2) { showToast("所属チームが2つ以上設定されていません"); return; }
   const red = [...groups[keys[0]]], white = [];
   keys.slice(1).forEach(k => white.push(...groups[k]));
-  appState.draftTeams = { red, white }; saveState(); renderTeamSetupUI(); renderReservedMatchesUI();
+  appState.draftTeams = { red, white }; if (selectedGenMode === "team") cur().config.teams = deepClone(appState.draftTeams); saveState(); renderTeamSetupUI(); renderReservedMatchesUI();
   showToast(`「${keys[0]}」を紅組、その他を白組にセットしました`);
 };
 
@@ -4632,21 +5042,25 @@ function renderMasterAndAttendees() {
     tr.querySelector(`[data-readingof="${p}"]`).onchange = (e) => {
       const v = e.target.value.trim();
       if (v) appState.memberReadings[p] = v; else delete appState.memberReadings[p];
+      touchMemberUpdatedAt(p, ["reading"]);
       saveState();
       showToast(v ? `「${p}」の音声読みを「${v}」に設定しました` : `「${p}」の音声読み設定を解除しました`);
     };
     tr.querySelector(`[data-genderof="${p}"]`).onchange = (e) => {
       const v = e.target.value;
       if (v) appState.memberGenders[p] = v; else delete appState.memberGenders[p];
+      touchMemberUpdatedAt(p, ["gender"]);
       saveState(); renderMasterAndAttendees();
     };
     tr.querySelector(`[data-teamof="${p}"]`).onchange = (e) => {
       const v = e.target.value.trim();
       if (v) appState.memberTeams[p] = v; else delete appState.memberTeams[p];
+      touchMemberUpdatedAt(p, ["updatedAt"]);
       saveState(); renderMasterAndAttendees(); renderTeamSetupUI();
     };
     tr.querySelector(`[data-initr="${p}"]`).onchange = (e) => {
       appState.initialRatings[p] = Math.round(clampRating(parseFloat(e.target.value) || DEFAULT_RATING) * 10) / 10;
+      touchMemberUpdatedAt(p, ["skill"]);
       saveState(); refreshRatingsCache(); renderMasterAndAttendees(); renderRounds(); renderVerifySummary(); renderStats();
     };
     tr.querySelector(`[data-ren="${p}"]`).onclick = () => {
@@ -4714,50 +5128,411 @@ function updatePlayerHint() {
 }
 
 // ==========================================
-// COURTFLOW BI-DIRECTIONAL MEMBER SYNC
+// COURTFLOW BI-DIRECTIONAL MEMBER SYNC (LWW + MERGE)
 // ==========================================
+let lastCfSyncReport = null;
+
 function clampSkill10(val) {
   const n = Math.round(Number(val));
   if (isNaN(n)) return 5;
   return Math.max(1, Math.min(10, n));
 }
 
+function extractCfMemberTs(m, field) {
+  if (!m || typeof m !== "object") return 0;
+  const fMap = (m.fieldUpdatedAt && typeof m.fieldUpdatedAt === "object") ? m.fieldUpdatedAt : null;
+  if (field && fMap && fMap[field] !== undefined) {
+    const t = parseTimestampMs(fMap[field]);
+    if (t > 0) return t;
+  }
+  if (field && m[field + "UpdatedAt"] !== undefined) {
+    const t = parseTimestampMs(m[field + "UpdatedAt"]);
+    if (t > 0) return t;
+  }
+  return parseTimestampMs(m.updatedAt);
+}
+
+function renderCfSyncResultBox() {
+  const box = document.getElementById("cfSyncResultBox");
+  if (!box) return;
+  if (!lastCfSyncReport) {
+    box.style.display = "none";
+    box.innerHTML = "";
+    return;
+  }
+  const r = lastCfSyncReport;
+  const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const parts = [];
+  parts.push(`<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;"><strong style="color:#7dd3fc;">${esc(r.title)}</strong><button type="button" id="btnCloseCfReport" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:12px;padding:0 4px;">✕</button></div>`);
+  parts.push(`<div>${esc(r.summaryLine)}</div>`);
+  if (r.mergedPairs && r.mergedPairs.length > 0) {
+    parts.push(`<div style="color:#86efac;margin-top:3px;">✅ マージ反映: ${r.mergedPairs.map(esc).join("、")}</div>`);
+  }
+  const activeOrphans = (r.mfOnlyCandidates || []).filter(n => appState.memberMaster.includes(n));
+  if (activeOrphans.length > 0) {
+    const targets = appState.memberMaster.filter(n => !activeOrphans.includes(n));
+    parts.push(`<div style="margin-top:6px;padding-top:6px;border-top:1px dashed rgba(148,163,184,0.35);">`);
+    parts.push(`<div style="color:#fcd34d;font-weight:700;margin-bottom:4px;">⚠️ CourtFlow側に存在しないMatchFlowメンバー（${activeOrphans.length}名）</div>`);
+    parts.push(`<div style="color:#cbd5e1;margin-bottom:5px;">CourtFlowで統合・削除された旧名がある場合は、統合先を選んで「統合」すると履歴・戦績を保ったまま1本化できます（そのまま残す場合は何もしなくてOKです）。</div>`);
+    activeOrphans.forEach((orphan, idx) => {
+      const optHtml = targets.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join("");
+      parts.push(`<div style="display:flex;gap:5px;align-items:center;margin-bottom:4px;flex-wrap:wrap;">` +
+        `<span style="font-weight:700;color:#fca5a5;">${esc(orphan)}</span>` +
+        `<span style="color:#94a3b8;">→</span>` +
+        `<select data-cf-merge-target="${idx}" style="flex:1;min-width:110px;padding:3px 6px;font-size:11px;border-radius:6px;background:#0f172a;color:#f8fafc;border:1px solid rgba(148,163,184,0.4);">` +
+        `<option value="">統合先を選択...</option>${optHtml}</select>` +
+        `<button type="button" class="action-btn btn-secondary btn-small" data-cf-merge-exec="${idx}" data-cf-merge-src="${esc(orphan)}" style="padding:3px 8px;font-size:11px;">統合</button>` +
+        `</div>`);
+    });
+    parts.push(`</div>`);
+  }
+  box.innerHTML = parts.join("");
+  box.style.display = "block";
+  const closeBtn = box.querySelector("#btnCloseCfReport");
+  if (closeBtn) closeBtn.onclick = () => { lastCfSyncReport = null; renderCfSyncResultBox(); };
+  box.querySelectorAll("[data-cf-merge-exec]").forEach(btn => {
+    btn.onclick = () => {
+      const idx = btn.dataset.cfMergeExec;
+      const srcName = btn.dataset.cfMergeSrc;
+      const sel = box.querySelector(`[data-cf-merge-target="${idx}"]`);
+      const dstName = sel ? sel.value : "";
+      if (!dstName) { showToast("統合先のメンバーを選択してください"); return; }
+      if (mergeMemberGlobally(srcName, dstName)) {
+        lastCfSyncReport.mfOnlyCandidates = (lastCfSyncReport.mfOnlyCandidates || []).filter(n => n !== srcName);
+        lastCfSyncReport.mergedPairs = [...(lastCfSyncReport.mergedPairs || []), `${srcName}→${dstName}`];
+        renderCfSyncResultBox();
+      }
+    };
+  });
+}
+
+function collectCourtFlowMergeRules(cfState) {
+  const rules = [];
+  const pushRule = (from, to, at) => {
+    const f = String(from || "").trim();
+    const t = String(to || "").trim();
+    if (!f || !t || f === t) return;
+    rules.push({ from: f, to: t, at: parseTimestampMs(at) });
+  };
+  const hist = Array.isArray(cfState.mergeHistory)
+    ? cfState.mergeHistory
+    : (Array.isArray(cfState.memberMergeHistory) ? cfState.memberMergeHistory : []);
+  hist.forEach(h => {
+    if (!h || typeof h !== "object") return;
+    pushRule(h.from || h.oldName || h.source, h.to || h.newName || h.target, h.at || h.updatedAt || h.timestamp);
+  });
+  (cfState.master || []).forEach(m => {
+    if (!m || typeof m !== "object") return;
+    const targetName = String(m.name || "").trim();
+    if (!targetName) return;
+    const mTs = extractCfMemberTs(m, "updatedAt");
+    if (Array.isArray(m.mergedFrom)) {
+      m.mergedFrom.forEach(old => pushRule(old, targetName, mTs));
+    } else if (typeof m.mergedFrom === "string" && m.mergedFrom.trim()) {
+      pushRule(m.mergedFrom, targetName, mTs);
+    }
+    if (Array.isArray(m.aliases)) {
+      m.aliases.forEach(al => pushRule(al, targetName, mTs));
+    }
+    if (m.id && appState.memberCfIds && typeof appState.memberCfIds === "object") {
+      Object.keys(appState.memberCfIds).forEach(mfName => {
+        if (appState.memberCfIds[mfName] === m.id && mfName !== targetName) {
+          pushRule(mfName, targetName, mTs);
+        }
+      });
+    }
+  });
+  rules.sort((a, b) => a.at - b.at);
+  return rules;
+}
+
 function importFromCourtFlowData(cfState) {
   if (!cfState || !Array.isArray(cfState.master)) {
     alert("CourtFlowのメンバーマスターデータが見つかりません。");
-    return;
+    return null;
   }
+  refreshRatingsCache();
   pushUndo("CourtFlowからメンバー取込");
   if (!appState.memberReadings || typeof appState.memberReadings !== "object") appState.memberReadings = {};
-  let added = 0, updated = 0, readingSynced = 0;
+  if (!appState.memberUpdatedAt || typeof appState.memberUpdatedAt !== "object") appState.memberUpdatedAt = {};
+  if (!appState.memberCfIds || typeof appState.memberCfIds !== "object") appState.memberCfIds = {};
+  if (!Array.isArray(appState.memberMergeHistory)) appState.memberMergeHistory = [];
+
+  // 1. Apply merge/rename rules from CourtFlow (mergeHistory / mergedFrom / aliases / ID match)
+  const mergeRules = collectCourtFlowMergeRules(cfState);
+  const mergedPairs = [];
+  mergeRules.forEach(rule => {
+    const mfOld = appState.memberMaster.find(n => n.trim().toLowerCase() === rule.from.toLowerCase()) || rule.from;
+    const mfTarget = appState.memberMaster.find(n => n.trim().toLowerCase() === rule.to.toLowerCase()) || rule.to;
+    if (mfOld !== mfTarget) {
+      const ok = mergeMemberGlobally(mfOld, mfTarget, {
+        recordHistory: true,
+        silent: true,
+        skipUndo: true,
+        ts: rule.at || Date.now()
+      });
+      if (ok) mergedPairs.push(`${mfOld}→${mfTarget}`);
+    }
+  });
+  if (mergedPairs.length > 0) refreshRatingsCache();
+
+  // 2. Field-level Last-Write-Wins sync (CF -> MF)
+  let added = 0, updatedMembers = 0, readingUpdated = 0, genderUpdated = 0, skillUpdated = 0, skippedMfNewer = 0;
+  const cfNameSetLower = new Set();
+
   cfState.master.forEach(m => {
+    if (!m || typeof m !== "object") return;
     const name = String(m.name || "").trim();
     if (!name) return;
+    cfNameSetLower.add(name.toLowerCase());
+
     const cfReading = typeof m.reading === "string" ? m.reading.trim() : "";
+    const cfGender = (m.gender === "M" || m.gender === "F") ? m.gender : "";
+    const cfSkillValid = (m.skill !== undefined && m.skill !== null && m.skill !== "" && !isNaN(Number(m.skill)));
+    const cfSkill = cfSkillValid ? clampSkill10(m.skill) : null;
+
+    const cfBaseTs = extractCfMemberTs(m, "updatedAt");
+    const cfReadingTs = extractCfMemberTs(m, "reading");
+    const cfGenderTs = extractCfMemberTs(m, "gender");
+    const cfSkillTs = extractCfMemberTs(m, "skill");
+
     const exName = appState.memberMaster.find(n => n.trim().toLowerCase() === name.toLowerCase());
     if (exName) {
-      if ((m.gender === "M" || m.gender === "F") && !appState.memberGenders[exName]) {
-        appState.memberGenders[exName] = m.gender;
-        updated++;
+      if (m.id) appState.memberCfIds[exName] = m.id;
+      let memberChanged = false;
+
+      // Gender LWW
+      if (cfGender) {
+        const mfGender = appState.memberGenders[exName] || "";
+        const mfGenderTs = getMemberMetaTs(exName, "gender");
+        if (!mfGender) {
+          appState.memberGenders[exName] = cfGender;
+          touchMemberUpdatedAt(exName, ["gender"], cfGenderTs || Date.now());
+          genderUpdated++; memberChanged = true;
+        } else if (mfGender !== cfGender) {
+          if (cfGenderTs > mfGenderTs) {
+            appState.memberGenders[exName] = cfGender;
+            touchMemberUpdatedAt(exName, ["gender"], cfGenderTs);
+            genderUpdated++; memberChanged = true;
+          } else {
+            skippedMfNewer++;
+          }
+        }
       }
+
+      // Reading LWW
       if (cfReading) {
-        appState.memberReadings[exName] = cfReading;
-        readingSynced++;
+        const mfReading = (appState.memberReadings[exName] || "").trim();
+        const mfReadingTs = getMemberMetaTs(exName, "reading");
+        if (!mfReading) {
+          appState.memberReadings[exName] = cfReading;
+          touchMemberUpdatedAt(exName, ["reading"], cfReadingTs || Date.now());
+          readingUpdated++; memberChanged = true;
+        } else if (mfReading !== cfReading) {
+          if (cfReadingTs > mfReadingTs) {
+            appState.memberReadings[exName] = cfReading;
+            touchMemberUpdatedAt(exName, ["reading"], cfReadingTs);
+            readingUpdated++; memberChanged = true;
+          } else {
+            skippedMfNewer++;
+          }
+        }
       }
+
+      // Skill / Rating LWW (with decimal rating protection)
+      if (cfSkill !== null) {
+        const curMfRating = cachedRatings.ratings[exName] ?? getInitialRating(exName);
+        const mfSkillTs = getMemberMetaTs(exName, "skill");
+        if (cfSkillTs > mfSkillTs && Math.round(curMfRating) !== cfSkill) {
+          appState.initialRatings[exName] = clampRating(cfSkill);
+          touchMemberUpdatedAt(exName, ["skill"], cfSkillTs);
+          skillUpdated++; memberChanged = true;
+        } else if (Math.round(curMfRating) !== cfSkill && mfSkillTs >= cfSkillTs) {
+          skippedMfNewer++;
+        }
+      }
+
+      if (memberChanged) updatedMembers++;
     } else {
       appState.memberMaster.push(name);
-      if (m.gender === "M" || m.gender === "F") appState.memberGenders[name] = m.gender;
+      if (m.id) appState.memberCfIds[name] = m.id;
+      if (cfGender) appState.memberGenders[name] = cfGender;
       if (cfReading) {
         appState.memberReadings[name] = cfReading;
-        readingSynced++;
+        readingUpdated++;
       }
-      appState.initialRatings[name] = clampRating(Number(m.skill) || DEFAULT_RATING);
+      appState.initialRatings[name] = clampRating(cfSkill !== null ? cfSkill : DEFAULT_RATING);
+      const initTs = cfBaseTs || Date.now();
+      appState.memberUpdatedAt[name] = {
+        updatedAt: initTs,
+        readingAt: cfReading ? (cfReadingTs || initTs) : 0,
+        genderAt: cfGender ? (cfGenderTs || initTs) : 0,
+        skillAt: cfSkill !== null ? (cfSkillTs || initTs) : 0
+      };
       added++;
     }
   });
+
+  // 3. Detect MatchFlow-only members (possible unpropagated merges/deletions on CourtFlow)
+  const mfOnlyCandidates = appState.memberMaster.filter(n => !cfNameSetLower.has(String(n || "").trim().toLowerCase()));
+
   saveState();
+  refreshRatingsCache();
   renderAll();
-  showToast(`CourtFlowから取込完了（新規${added}名・性別補完${updated}名・読み${readingSynced}件 / 既存レート保護）`);
+
+  const summaryLine = `新規追加 ${added}名 / 更新 ${updatedMembers}名（読み${readingUpdated}・性別${genderUpdated}・実力${skillUpdated}） / マージ反映 ${mergedPairs.length}件 / スキップ(MF優先・保護) ${skippedMfNewer}件`;
+  lastCfSyncReport = {
+    title: "📥 CourtFlow → MatchFlow 取込結果",
+    summaryLine,
+    mergedPairs,
+    mfOnlyCandidates
+  };
+  renderCfSyncResultBox();
+  showToast(`CourtFlowから取込完了（新規${added}・更新${updatedMembers}・マージ${mergedPairs.length}・保護${skippedMfNewer}）`);
+  return { added, updatedMembers, readingUpdated, genderUpdated, skillUpdated, mergedCount: mergedPairs.length, skippedMfNewer, mfOnlyCandidates };
+}
+
+function pushToCourtFlowData(cfState) {
+  refreshRatingsCache();
+  pushUndo("CourtFlowへメンバー反映");
+  if (!cfState || typeof cfState !== "object") cfState = {};
+  if (!Array.isArray(cfState.master)) cfState.master = [];
+  if (!Array.isArray(cfState.mergeHistory)) cfState.mergeHistory = [];
+  if (!appState.memberCfIds || typeof appState.memberCfIds !== "object") appState.memberCfIds = {};
+  const now = Date.now();
+
+  // 1. Propagate MatchFlow mergeHistory onto CourtFlow
+  const mergedPairs = [];
+  (appState.memberMergeHistory || []).forEach(h => {
+    if (!h || !h.from || !h.to || h.from === h.to) return;
+    const hAt = parseTimestampMs(h.at) || now;
+    const exHist = cfState.mergeHistory.find(ch => ch && ch.from === h.from && ch.to === h.to);
+    if (exHist) exHist.at = Math.max(parseTimestampMs(exHist.at), hAt);
+    else cfState.mergeHistory.push({ from: h.from, to: h.to, at: hAt });
+
+    const fromIdx = cfState.master.findIndex(m => String(m.name || "").trim().toLowerCase() === h.from.toLowerCase());
+    if (fromIdx !== -1 && appState.memberMaster.some(n => n.trim().toLowerCase() === h.to.toLowerCase())) {
+      const toObj = cfState.master.find(m => String(m.name || "").trim().toLowerCase() === h.to.toLowerCase());
+      if (toObj) {
+        if (!Array.isArray(toObj.mergedFrom)) toObj.mergedFrom = [];
+        if (!toObj.mergedFrom.includes(h.from)) toObj.mergedFrom.push(h.from);
+        toObj.updatedAt = Math.max(parseTimestampMs(toObj.updatedAt), hAt);
+        cfState.master.splice(fromIdx, 1);
+      } else {
+        const fromObj = cfState.master[fromIdx];
+        fromObj.name = h.to;
+        if (!Array.isArray(fromObj.mergedFrom)) fromObj.mergedFrom = [];
+        if (!fromObj.mergedFrom.includes(h.from)) fromObj.mergedFrom.push(h.from);
+        fromObj.updatedAt = Math.max(parseTimestampMs(fromObj.updatedAt), hAt);
+      }
+      mergedPairs.push(`${h.from}→${h.to}`);
+    }
+  });
+
+  // 2. Field-level Last-Write-Wins sync (MF -> CF)
+  let added = 0, updatedMembers = 0, readingSynced = 0, genderSynced = 0, skillSynced = 0, skippedCfNewer = 0;
+
+  appState.memberMaster.forEach(rawName => {
+    const name = String(rawName || "").trim();
+    if (!name) return;
+    const curR = cachedRatings.ratings[name] ?? getInitialRating(name);
+    const skillInt = clampSkill10(curR);
+    const mfGender = appState.memberGenders[name] === "F" ? "F" : (appState.memberGenders[name] === "M" ? "M" : "");
+    const mfReading = (appState.memberReadings && typeof appState.memberReadings[name] === "string")
+      ? appState.memberReadings[name].trim() : "";
+
+    const mfReadingTs = getMemberMetaTs(name, "reading");
+    const mfGenderTs = getMemberMetaTs(name, "gender");
+    const mfSkillTs = getMemberMetaTs(name, "skill");
+    const mfBaseTs = getMemberMetaTs(name);
+
+    const savedId = appState.memberCfIds[name];
+    let ex = savedId ? cfState.master.find(m => m.id === savedId) : null;
+    if (!ex) ex = cfState.master.find(m => String(m.name || "").trim().toLowerCase() === name.toLowerCase());
+
+    if (ex) {
+      if (ex.id) appState.memberCfIds[name] = ex.id;
+      if (!ex.fieldUpdatedAt || typeof ex.fieldUpdatedAt !== "object") ex.fieldUpdatedAt = {};
+      let changed = false;
+
+      // Gender LWW
+      const cfGender = (ex.gender === "M" || ex.gender === "F") ? ex.gender : "";
+      const cfGenderTs = extractCfMemberTs(ex, "gender");
+      if (mfGender) {
+        if (!cfGender || mfGender === cfGender || mfGenderTs >= cfGenderTs) {
+          if (ex.gender !== mfGender) { ex.gender = mfGender; genderSynced++; changed = true; }
+          ex.fieldUpdatedAt.gender = Math.max(mfGenderTs, cfGenderTs, now);
+        } else {
+          skippedCfNewer++;
+        }
+      }
+
+      // Reading LWW
+      const cfReading = typeof ex.reading === "string" ? ex.reading.trim() : "";
+      const cfReadingTs = extractCfMemberTs(ex, "reading");
+      if (mfReading) {
+        if (!cfReading || mfReading === cfReading || mfReadingTs >= cfReadingTs) {
+          if (cfReading !== mfReading) { ex.reading = mfReading; readingSynced++; changed = true; }
+          ex.fieldUpdatedAt.reading = Math.max(mfReadingTs, cfReadingTs, now);
+        } else {
+          skippedCfNewer++;
+        }
+      } else if (typeof ex.reading !== "string") {
+        ex.reading = "";
+      }
+
+      // Skill LWW
+      const cfSkillValid = (ex.skill !== undefined && ex.skill !== null && ex.skill !== "" && !isNaN(Number(ex.skill)));
+      const cfSkill = cfSkillValid ? clampSkill10(ex.skill) : null;
+      const cfSkillTs = extractCfMemberTs(ex, "skill");
+      if (cfSkill === null || cfSkill === skillInt || mfSkillTs >= cfSkillTs) {
+        if (cfSkill !== skillInt) { ex.skill = skillInt; skillSynced++; changed = true; }
+        ex.fieldUpdatedAt.skill = Math.max(mfSkillTs, cfSkillTs, now);
+      } else {
+        skippedCfNewer++;
+      }
+
+      if (changed) {
+        ex.updatedAt = Math.max(parseTimestampMs(ex.updatedAt), mfBaseTs, now);
+        updatedMembers++;
+      }
+      if (cfState.session && cfState.session.participants && cfState.session.participants[ex.id]) {
+        cfState.session.participants[ex.id].gender = ex.gender;
+        cfState.session.participants[ex.id].skill = ex.skill;
+        cfState.session.participants[ex.id].reading = ex.reading || "";
+      }
+    } else {
+      const newId = "m_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6);
+      const entryTs = mfBaseTs || now;
+      cfState.master.push({
+        id: newId,
+        name,
+        reading: mfReading,
+        gender: mfGender || "M",
+        skill: skillInt,
+        updatedAt: entryTs,
+        fieldUpdatedAt: {
+          reading: mfReading ? (mfReadingTs || entryTs) : 0,
+          gender: mfGender ? (mfGenderTs || entryTs) : 0,
+          skill: mfSkillTs || entryTs
+        }
+      });
+      appState.memberCfIds[name] = newId;
+      if (mfReading) readingSynced++;
+      added++;
+    }
+  });
+
+  saveState();
+  const summaryLine = `新規追加 ${added}名 / 更新 ${updatedMembers}名（読み${readingSynced}・性別${genderSynced}・実力${skillSynced}） / マージ反映 ${mergedPairs.length}件 / スキップ(CF優先) ${skippedCfNewer}件`;
+  lastCfSyncReport = {
+    title: "📤 MatchFlow → CourtFlow 反映結果",
+    summaryLine,
+    mergedPairs,
+    mfOnlyCandidates: []
+  };
+  renderCfSyncResultBox();
+  return { cfState, added, updatedMembers, readingSynced, genderSynced, skillSynced, mergedCount: mergedPairs.length, skippedCfNewer };
 }
 
 document.getElementById("btnCfPull").onclick = () => {
@@ -4780,45 +5555,9 @@ document.getElementById("btnCfPush").onclick = () => {
       alert("同じブラウザ内にCourtFlowのデータが見つかりません。先にCourtFlowを一度開いてください。");
       return;
     }
-    refreshRatingsCache();
-    const cfState = JSON.parse(raw);
-    if (!Array.isArray(cfState.master)) cfState.master = [];
-    let added = 0, updated = 0, readingSynced = 0;
-    appState.memberMaster.forEach(rawName => {
-      const name = String(rawName || "").trim();
-      if (!name) return;
-      const curR = cachedRatings.ratings[name] ?? getInitialRating(name);
-      const skillInt = clampSkill10(curR);
-      const mfGender = appState.memberGenders[name] === "F" ? "F" : (appState.memberGenders[name] === "M" ? "M" : null);
-      const mfReading = (appState.memberReadings && typeof appState.memberReadings[name] === "string")
-        ? appState.memberReadings[name].trim() : "";
-      const ex = cfState.master.find(m => String(m.name || "").trim().toLowerCase() === name.toLowerCase());
-      if (ex) {
-        if (mfGender) ex.gender = mfGender;
-        ex.skill = skillInt;
-        if (mfReading) {
-          ex.reading = mfReading;
-          readingSynced++;
-        } else if (typeof ex.reading !== "string") {
-          ex.reading = "";
-        }
-        if (cfState.session && cfState.session.participants && cfState.session.participants[ex.id]) {
-          cfState.session.participants[ex.id].gender = ex.gender;
-          cfState.session.participants[ex.id].skill = ex.skill;
-          cfState.session.participants[ex.id].reading = ex.reading || "";
-        }
-        updated++;
-      } else {
-        cfState.master.push({
-          id: "m_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6),
-          name, reading: mfReading, gender: mfGender || "M", skill: skillInt
-        });
-        if (mfReading) readingSynced++;
-        added++;
-      }
-    });
-    localStorage.setItem(COURTFLOW_STORAGE_KEY, JSON.stringify(cfState));
-    showToast(`CourtFlowへ反映完了（新規${added}名・更新${updated}名・読み${readingSynced}件 / skill 1〜10整数化）`);
+    const res = pushToCourtFlowData(JSON.parse(raw));
+    localStorage.setItem(COURTFLOW_STORAGE_KEY, JSON.stringify(res.cfState));
+    showToast(`CourtFlowへ反映完了（新規${res.added}・更新${res.updatedMembers}・マージ${res.mergedCount}・CF優先スキップ${res.skippedCfNewer}）`);
   } catch (e) {
     alert("CourtFlowへの反映に失敗しました。");
   }
@@ -4847,6 +5586,7 @@ document.getElementById("btnAddMember").onclick = () => {
   if (team) appState.memberTeams[name] = team;
   if (gender) appState.memberGenders[name] = gender;
   appState.initialRatings[name] = Math.round(rate * 10) / 10;
+  touchMemberUpdatedAt(name, gender ? ["gender", "skill"] : ["skill"]);
   if (!appState.selectedAttendees.includes(name)) appState.selectedAttendees.push(name);
   document.getElementById("inpNewMemberName").value = "";
   saveState(); refreshRatingsCache(); renderMasterAndAttendees(); renderAllOptionLists();
@@ -4860,6 +5600,7 @@ document.getElementById("btnBulkAddExec").onclick = () => {
     if (!appState.memberMaster.includes(name)) {
       appState.memberMaster.push(name);
       if (appState.initialRatings[name] === undefined) appState.initialRatings[name] = DEFAULT_RATING;
+      touchMemberUpdatedAt(name, ["updatedAt"]);
       if (!appState.selectedAttendees.includes(name)) appState.selectedAttendees.push(name);
       added++;
     }
@@ -4870,7 +5611,8 @@ document.getElementById("btnBulkAddExec").onclick = () => {
 };
 document.getElementById("btnResetInitRatings").onclick = () => {
   if (confirm("マスター全員の初期レートを 5.0 にリセットしますか？")) {
-    appState.memberMaster.forEach(p => { appState.initialRatings[p] = DEFAULT_RATING; });
+    const now = Date.now();
+    appState.memberMaster.forEach(p => { appState.initialRatings[p] = DEFAULT_RATING; touchMemberUpdatedAt(p, ["skill"], now); });
     saveState(); renderAll(); showToast("初期レートを全員5.0にリセットしました");
   }
 };
@@ -4887,6 +5629,7 @@ document.getElementById("btnAttendPrev").onclick = () => {
 };
 document.getElementById("inpCourts").addEventListener("input", () => {
   updatePlayerHint(); updateNumberCountHint(); renderTeamSetupUI(); renderProtagonistsUI(); renderReservedMatchesUI(); updateSetupSummaryBadges();
+  syncSetupFormToCurrentConfig();
 });
 
 function getAttOptsHtml(sel) {
@@ -4915,26 +5658,26 @@ function renderFixedPairsUI() {
     const s2Wrap = document.createElement("div"); s2Wrap.style.minWidth = "0";
     s1Wrap.appendChild(createPlayerPickerButton({
       value: fp.p1, players: pool, placeholder: "選手1", title: "固定ペア：選手1を選択",
-      allowClear: true, compact: true, teamMode: isTeam, redSet, showRateInBtn: false,
+      allowClear: true, compact: true, teamMode: isTeam, redSet, showRateInBtn: false, hideBadgesInBtn: true,
       usedSet: new Set(fp.p2 ? [fp.p2] : []),
-      onSelect: (val) => { draftFixedPairs[idx].p1 = val; renderFixedPairsUI(); }
+      onSelect: (val) => { draftFixedPairs[idx].p1 = val; syncSetupFormToCurrentConfig(); renderFixedPairsUI(); }
     }));
     s2Wrap.appendChild(createPlayerPickerButton({
       value: fp.p2, players: pool, placeholder: "選手2", title: "固定ペア：選手2を選択",
-      allowClear: true, compact: true, teamMode: isTeam, redSet, showRateInBtn: false,
+      allowClear: true, compact: true, teamMode: isTeam, redSet, showRateInBtn: false, hideBadgesInBtn: true,
       usedSet: new Set(fp.p1 ? [fp.p1] : []),
-      onSelect: (val) => { draftFixedPairs[idx].p2 = val; renderFixedPairsUI(); }
+      onSelect: (val) => { draftFixedPairs[idx].p2 = val; syncSetupFormToCurrentConfig(); renderFixedPairsUI(); }
     }));
     const cntSel = document.createElement("select");
     cntSel.innerHTML = `<option value="0" ${fp.count === 0 ? "selected" : ""}>毎回固定</option>${[1,2,3,4,5,6,8,10].map(n => `<option value="${n}" ${fp.count === n ? "selected" : ""}>${n}回固定</option>`).join("")}`;
-    cntSel.onchange = (e) => { draftFixedPairs[idx].count = parseInt(e.target.value, 10); };
+    cntSel.onchange = (e) => { draftFixedPairs[idx].count = parseInt(e.target.value, 10); syncSetupFormToCurrentConfig(); };
     const delBtn = document.createElement("button"); delBtn.className = "btn-del-pair"; delBtn.textContent = "×";
-    delBtn.onclick = () => { draftFixedPairs.splice(idx, 1); renderFixedPairsUI(); };
+    delBtn.onclick = () => { draftFixedPairs.splice(idx, 1); syncSetupFormToCurrentConfig(); renderFixedPairsUI(); };
     row.appendChild(s1Wrap); row.appendChild(s2Wrap); row.appendChild(cntSel); row.appendChild(delBtn);
     list.appendChild(row);
   });
 }
-document.getElementById("btnAddFixedPair").onclick = () => { draftFixedPairs.push({ p1: "", p2: "", count: 0 }); renderFixedPairsUI(); };
+document.getElementById("btnAddFixedPair").onclick = () => { draftFixedPairs.push({ p1: "", p2: "", count: 0 }); syncSetupFormToCurrentConfig(); renderFixedPairsUI(); };
 
 function renderRelationsUI() {
   document.getElementById("relationCountBadge").textContent = `${draftRelations.length}件`;
@@ -4949,27 +5692,27 @@ function renderRelationsUI() {
     const s2Wrap = document.createElement("div"); s2Wrap.style.minWidth = "0";
     s1Wrap.appendChild(createPlayerPickerButton({
       value: rel.p1, players: pool, placeholder: "選手1", title: "共演設定：選手1を選択",
-      allowClear: true, compact: true, teamMode: isTeam, redSet, showRateInBtn: false,
+      allowClear: true, compact: true, teamMode: isTeam, redSet, showRateInBtn: false, hideBadgesInBtn: true,
       usedSet: new Set(rel.p2 ? [rel.p2] : []),
-      onSelect: (val) => { draftRelations[idx].p1 = val; renderRelationsUI(); }
+      onSelect: (val) => { draftRelations[idx].p1 = val; syncSetupFormToCurrentConfig(); renderRelationsUI(); }
     }));
     s2Wrap.appendChild(createPlayerPickerButton({
       value: rel.p2, players: pool, placeholder: "選手2", title: "共演設定：選手2を選択",
-      allowClear: true, compact: true, teamMode: isTeam, redSet, showRateInBtn: false,
+      allowClear: true, compact: true, teamMode: isTeam, redSet, showRateInBtn: false, hideBadgesInBtn: true,
       usedSet: new Set(rel.p1 ? [rel.p1] : []),
-      onSelect: (val) => { draftRelations[idx].p2 = val; renderRelationsUI(); }
+      onSelect: (val) => { draftRelations[idx].p2 = val; syncSetupFormToCurrentConfig(); renderRelationsUI(); }
     }));
     const tSel = document.createElement("select");
     tSel.innerHTML = `<option value="ng" ${rel.type === "ng" ? "selected" : ""}>共演NG</option><option value="wish" ${rel.type === "wish" ? "selected" : ""}>共演希望</option>`;
-    tSel.onchange = (e) => { draftRelations[idx].type = e.target.value; };
+    tSel.onchange = (e) => { draftRelations[idx].type = e.target.value; syncSetupFormToCurrentConfig(); };
     const delBtn = document.createElement("button"); delBtn.className = "btn-del-pair"; delBtn.textContent = "×";
-    delBtn.onclick = () => { draftRelations.splice(idx, 1); renderRelationsUI(); };
+    delBtn.onclick = () => { draftRelations.splice(idx, 1); syncSetupFormToCurrentConfig(); renderRelationsUI(); };
     row.appendChild(s1Wrap); row.appendChild(s2Wrap); row.appendChild(tSel); row.appendChild(delBtn);
     list.appendChild(row);
   });
 }
-document.getElementById("btnAddNgRel").onclick = () => { draftRelations.push({ p1: "", p2: "", type: "ng" }); renderRelationsUI(); };
-document.getElementById("btnAddWishRel").onclick = () => { draftRelations.push({ p1: "", p2: "", type: "wish" }); renderRelationsUI(); };
+document.getElementById("btnAddNgRel").onclick = () => { draftRelations.push({ p1: "", p2: "", type: "ng" }); syncSetupFormToCurrentConfig(); renderRelationsUI(); };
+document.getElementById("btnAddWishRel").onclick = () => { draftRelations.push({ p1: "", p2: "", type: "wish" }); syncSetupFormToCurrentConfig(); renderRelationsUI(); };
 
 function updateSpecialBadge() { document.getElementById("specialCountBadge").textContent = `${draftProtagonists.length + draftReservedMatches.length}件`; }
 function renderProtagonistsUI() {
@@ -4989,14 +5732,14 @@ function renderProtagonistsUI() {
     const pWrap = document.createElement("div"); pWrap.style.minWidth = "0";
     pWrap.appendChild(createPlayerPickerButton({
       value: pr.player, players: pool, placeholder: "選手を選択", title: `主人公（優先${idx + 1}）を選択`,
-      allowClear: true, compact: true, teamMode: isTeam, redSet, showRateInBtn: false,
-      onSelect: (val) => { draftProtagonists[idx].player = val; renderProtagonistsUI(); }
+      allowClear: true, compact: true, teamMode: isTeam, redSet, showRateInBtn: false, hideBadgesInBtn: true,
+      onSelect: (val) => { draftProtagonists[idx].player = val; syncSetupFormToCurrentConfig(); renderProtagonistsUI(); }
     }));
     const cSel = document.createElement("select");
     cSel.innerHTML = getCourtOptsHtml(pr.court);
-    cSel.onchange = (e) => { draftProtagonists[idx].court = e.target.value; };
+    cSel.onchange = (e) => { draftProtagonists[idx].court = e.target.value; syncSetupFormToCurrentConfig(); };
     const delBtn = document.createElement("button"); delBtn.className = "btn-del-pair"; delBtn.textContent = "×";
-    delBtn.onclick = () => { draftProtagonists.splice(idx, 1); renderProtagonistsUI(); };
+    delBtn.onclick = () => { draftProtagonists.splice(idx, 1); syncSetupFormToCurrentConfig(); renderProtagonistsUI(); };
     row.appendChild(lbl); row.appendChild(pWrap); row.appendChild(cSel); row.appendChild(delBtn);
     list.appendChild(row);
   });
@@ -5004,6 +5747,7 @@ function renderProtagonistsUI() {
 document.getElementById("btnAddProtagonist").onclick = () => {
   if (draftProtagonists.length >= 3) { showToast("主人公は最大3名まで設定できます"); return; }
   draftProtagonists.push({ player: "", court: parseCourtsText(document.getElementById("inpCourts").value)[0] || "" });
+  syncSetupFormToCurrentConfig();
   renderProtagonistsUI();
 };
 
@@ -5038,9 +5782,9 @@ function renderReservedMatchesUI() {
     const row = document.createElement("div"); row.className = "reserved-row";
     const top = document.createElement("div"); top.className = "reserved-top";
     top.innerHTML = `<input type="number" min="1" max="30" value="${rm.r || 1}" data-rmr="${idx}" placeholder="R"><select data-rmc="${idx}">${getCourtOptsHtml(rm.court)}</select><button class="btn-del-pair" data-rmd="${idx}">×</button>`;
-    top.querySelector(`[data-rmr="${idx}"]`).onchange = (e) => { draftReservedMatches[idx].r = parseInt(e.target.value, 10) || 1; };
-    top.querySelector(`[data-rmc="${idx}"]`).onchange = (e) => { draftReservedMatches[idx].court = e.target.value; };
-    top.querySelector(`[data-rmd="${idx}"]`).onclick = () => { draftReservedMatches.splice(idx, 1); renderReservedMatchesUI(); };
+    top.querySelector(`[data-rmr="${idx}"]`).onchange = (e) => { draftReservedMatches[idx].r = parseInt(e.target.value, 10) || 1; syncSetupFormToCurrentConfig(); };
+    top.querySelector(`[data-rmc="${idx}"]`).onchange = (e) => { draftReservedMatches[idx].court = e.target.value; syncSetupFormToCurrentConfig(); };
+    top.querySelector(`[data-rmd="${idx}"]`).onclick = () => { draftReservedMatches.splice(idx, 1); syncSetupFormToCurrentConfig(); renderReservedMatchesUI(); };
     row.appendChild(top);
 
     if (isTeam) {
@@ -5059,7 +5803,7 @@ function renderReservedMatchesUI() {
         allowClear: true, compact: true, teamMode: isTeam, redSet,
         teamButtonClass: isTeam ? (teamSide === "red" ? "team-red" : "team-white") : "",
         showRateInBtn: false, hideBadgesInBtn: true, usedSet: otherUsed,
-        onSelect: (v) => { setter(v); renderReservedMatchesUI(); }
+        onSelect: (v) => { setter(v); syncSetupFormToCurrentConfig(); renderReservedMatchesUI(); }
       }));
       return w;
     };
@@ -5079,6 +5823,7 @@ function renderReservedMatchesUI() {
 }
 document.getElementById("btnAddReservedMatch").onclick = () => {
   draftReservedMatches.push({ r: 1, court: parseCourtsText(document.getElementById("inpCourts").value)[0] || "", p1: ["", ""], p2: ["", ""] });
+  syncSetupFormToCurrentConfig();
   renderReservedMatchesUI();
 };
 
@@ -5092,6 +5837,7 @@ function syncCalendarViewToDate(dateStr) {
 
 function saveCurrentToHistoryInternal() {
   if (isCurNumberMode()) return false;
+  syncSetupFormToCurrentConfig({ save: false });
   const snap = deepClone(cur()); snap.savedAt = new Date().toISOString();
   const idx = appState.history.findIndex(h => h.id === snap.id);
   if (idx >= 0) appState.history[idx] = snap; else appState.history.unshift(snap);
@@ -5107,6 +5853,7 @@ function saveCurrentToHistoryInternal() {
 
 function saveCurrentToPlannedInternal() {
   if (isCurNumberMode()) return false;
+  syncSetupFormToCurrentConfig({ save: false });
   if (!Array.isArray(appState.plannedSessions)) appState.plannedSessions = [];
   const snap = deepClone(cur()); snap.savedAt = new Date().toISOString();
   const idx = appState.plannedSessions.findIndex(p => p.id === snap.id);
@@ -5125,6 +5872,7 @@ function isSessionModifiedComparedTo(a, b) {
 
 function confirmUnsavedBeforeSwitch(isForNewGenerate = false) {
   if (isCurNumberMode()) return true;
+  if (!isForNewGenerate) syncSetupFormToCurrentConfig({ save: false });
   const c = cur();
   const inHist = appState.history.find(h => h.id === c.id);
   const inPlan = (appState.plannedSessions || []).find(p => p.id === c.id);
@@ -5351,7 +6099,7 @@ function executeGenerateSchedule(saveAsPlanned = false) {
       teams: deepClone(appState.draftTeams), currentRatingsMap: cachedRatings.ratings
     });
     pushUndo(saveAsPlanned ? "未来の予定を作成・保管" : (isManualGen ? "任意（手動）セッション作成" : "新規対戦表作成"));
-    if (selectedGenMode === "team") assignDefaultPredictions(newSchedule, cachedRatings.ratings);
+    if (selectedGenMode !== "number") assignDefaultPredictions(newSchedule, cachedRatings.ratings, true);
     if (selectedGenMode !== "number") appState.lastAttendees = [...players];
     expandedCompletedRounds.clear();
     appState.current = {
@@ -5431,7 +6179,7 @@ document.getElementById("btnRerollSchedule").onclick = () => {
       currentRatingsMap: cachedRatings.ratings
     });
     pushUndo("別パターン再抽選");
-    if (cfg.mode === "team") assignDefaultPredictions(newSchedule, cachedRatings.ratings);
+    if (cfg.mode !== "number") assignDefaultPredictions(newSchedule, cachedRatings.ratings, true);
     sess.schedule = newSchedule;
     saveState();
     renderAll();
@@ -8276,16 +9024,45 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
 });
 
 // ==========================================
-// 勝利予想 自動セットヘルパー & PPTX 自動出力
+// 勝利予想（AI予想・幹事予想）ヘルパー & PPTX 自動出力
 // ==========================================
-function assignDefaultPredictions(schedule, ratingsMap) {
+function getPptxUserPredLabel() {
+  const el = document.getElementById("pptxUserPredLabel");
+  const raw = el ? el.value : (typeof appState !== "undefined" && typeof appState.pptxUserPredLabel === "string" ? appState.pptxUserPredLabel : "");
+  return (raw || "").trim() || "幹事予想";
+}
+function computeAiPrediction(m, ratingsMap) {
   const getR = (p) => (ratingsMap && ratingsMap[p] !== undefined) ? ratingsMap[p] : DEFAULT_RATING;
+  const p1 = Array.isArray(m && m.p1) ? m.p1 : ["", ""];
+  const p2 = Array.isArray(m && m.p2) ? m.p2 : ["", ""];
+  const r1 = getR(p1[0]) + getR(p1[1]);
+  const r2 = getR(p2[0]) + getR(p2[1]);
+  if (Math.abs(r1 - r2) >= 0.01) return r1 > r2 ? 1 : 2;
+  return (p1.join("|") <= p2.join("|")) ? 1 : 2;
+}
+
+function ensureMatchPredictions(m, ratingsMap, forceRecalcAi = false) {
+  if (!m) return { aiPred: 1, userPred: 1 };
+  if (forceRecalcAi || (m.aiPred !== 1 && m.aiPred !== 2)) {
+    m.aiPred = computeAiPrediction(m, ratingsMap);
+  }
+  if (m.userPred !== 1 && m.userPred !== 2) {
+    m.userPred = (m.pred === 1 || m.pred === 2) ? m.pred : m.aiPred;
+  }
+  m.pred = m.userPred;
+  return { aiPred: m.aiPred, userPred: m.userPred };
+}
+
+function assignDefaultPredictions(schedule, ratingsMap, forceReset = false) {
   (schedule || []).forEach(item => {
     (item.matches || []).forEach(m => {
-      if (m.pred === 1 || m.pred === 2) return;
-      const r1 = getR(m.p1[0]) + getR(m.p1[1]);
-      const r2 = getR(m.p2[0]) + getR(m.p2[1]);
-      m.pred = Math.abs(r1 - r2) >= 0.05 ? (r1 > r2 ? 1 : 2) : (Math.random() < 0.5 ? 1 : 2);
+      if (forceReset) {
+        m.aiPred = computeAiPrediction(m, ratingsMap);
+        m.userPred = m.aiPred;
+        m.pred = m.userPred;
+      } else {
+        ensureMatchPredictions(m, ratingsMap, false);
+      }
     });
   });
 }
@@ -8297,13 +9074,16 @@ async function generateBadmintonPptx() {
   refreshRatingsCache();
   const sess = cur(), cfg = sess.config, isTeam = isCurTeamMode(), showRate = !appState.hideRatings;
   const subTitle = (document.getElementById("pptxSubTitle")?.value || "").trim();
+  const userPredLabel = getPptxUserPredLabel();
+  const userPredShort = userPredLabel.length > 10 ? userPredLabel.slice(0, 10) + "…" : userPredLabel;
   const optPhoto = !!document.getElementById("chkPptxPhotoSlots")?.checked;
   const optMid = !!document.getElementById("chkPptxMidSummary")?.checked;
   const optAwards = !!document.getElementById("chkPptxSpecialAwards")?.checked;
   const optPred = !!document.getElementById("chkPptxShowPred")?.checked;
   const optStep = !!document.getElementById("chkPptxStepByStep")?.checked;
 
-  if (isTeam) { assignDefaultPredictions(sess.schedule, cachedRatings.ratings); saveState(); }
+  assignDefaultPredictions(sess.schedule, cachedRatings.ratings, false);
+  saveState();
   const { pMap, pairMap, totalValidMatches } = aggregateStats([sess]);
   if (totalValidMatches === 0) { alert("スコアが入力された試合がまだありません。"); return; }
 
@@ -8343,6 +9123,15 @@ async function generateBadmintonPptx() {
     const rPct = Math.round((redVal / total) * 100);
     s.addText(`RED ${rPct}%`, { x: x + 0.1, y, w: 1.5, h, fontSize: 10, bold: true, color: "FFFFFF", fontFace: F_NUM, valign: "middle" });
     s.addText(`${100 - rPct}% WHITE`, { x: x + w - 1.6, y, w: 1.5, h, fontSize: 10, bold: true, color: "0F172A", fontFace: F_NUM, align: "right", valign: "middle" });
+  };
+
+  const drawNeutralTugGauge = (s, x, y, w, h) => {
+    const halfW = w / 2;
+    s.addShape(pptx.ShapeType.rect, { x, y, w: halfW, h, fill: { color: "334155" } });
+    s.addShape(pptx.ShapeType.rect, { x: x + halfW, y, w: halfW, h, fill: { color: "475569" } });
+    s.addShape(pptx.ShapeType.parallelogram, { x: x + halfW - 0.06, y: y - 0.04, w: 0.12, h: h + 0.08, fill: { color: C.gold } });
+    s.addText("RED ???%", { x: x + 0.1, y, w: 1.5, h, fontSize: 10, bold: true, color: C.muted, fontFace: F_NUM, valign: "middle" });
+    s.addText("???% WHITE", { x: x + w - 1.6, y, w: 1.5, h, fontSize: 10, bold: true, color: C.muted, fontFace: F_NUM, align: "right", valign: "middle" });
   };
 
   const addPhotoPlaceholder = (title, guideText) => {
@@ -8397,33 +9186,56 @@ async function generateBadmintonPptx() {
 
   // 4. 各試合スライド ＋ 中間発表
   const roundSummaries = [];
-  let cumRedWins = 0, cumWhiteWins = 0, totalPredMatches = 0, totalPredHits = 0;
-  const addMidSummarySlide = (chunk, titleLabel) => {
-    const s = addSportSlide(titleLabel, `累計：紅 ${cumRedWins}勝 - 白 ${cumWhiteWins}勝`, "STANDINGS");
+  let cumRedWins = 0, cumWhiteWins = 0, totalPredMatches = 0, totalAiHits = 0, totalUserHits = 0;
+  const predSideLbl = (side) => isTeam ? (side === 1 ? "紅" : "白") : (side === 1 ? "P1" : "P2");
+  const fmtHitRate = (hits, tot) => `${hits}/${tot} (${tot > 0 ? Math.round((hits / tot) * 100) : 0}%)`;
+
+  const addMidSummarySlide = (chunk, titleLabel, isHidden = false) => {
+    const s = addSportSlide(titleLabel, isHidden ? "累計：集計中..." : `累計：紅 ${cumRedWins}勝 - 白 ${cumWhiteWins}勝`, "STANDINGS");
     const cardW = (9.2 - 0.2 * (chunk.length - 1)) / Math.max(chunk.length, 1);
     chunk.forEach((rs, idx) => {
       const cx = 0.4 + idx * (cardW + 0.2), rWin = rs.rWins > rs.wWins, wWin = rs.wWins > rs.rWins;
-      s.addShape(pptx.ShapeType.roundRect, { x: cx, y: 0.95, w: cardW, h: 2.95, fill: { color: C.surface }, line: { color: rWin ? C.red : (wWin ? "CBD5E1" : C.border), width: 1.5 }, rectRadius: 0.12 });
-      s.addText(`ROUND ${rs.r}`, { x: cx, y: 1.12, w: cardW, h: 0.38, fontSize: 14, bold: true, color: C.gold, fontFace: F_NUM, align: "center" });
-      s.addText(`${rs.rWins} - ${rs.wWins}`, { x: cx, y: 1.65, w: cardW, h: 1.1, fontSize: 38, bold: true, color: "FFFFFF", fontFace: F_NUM, align: "center", valign: "middle" });
-      s.addShape(pptx.ShapeType.parallelogram, { x: cx + 0.22, y: 3.12, w: cardW - 0.44, h: 0.48, fill: { color: rWin ? C.red : (wWin ? C.white : C.surface2) } });
-      s.addText(rWin ? "RED WIN" : (wWin ? "WHITE WIN" : "DRAW"), { x: cx + 0.22, y: 3.12, w: cardW - 0.44, h: 0.48, fontSize: 13, bold: true, color: wWin ? "0F172A" : "FFFFFF", fontFace: F_NUM, align: "center", valign: "middle" });
+      s.addShape(pptx.ShapeType.roundRect, { x: cx, y: 0.92, w: cardW, h: 2.85, fill: { color: C.surface }, line: { color: rWin ? C.red : (wWin ? "CBD5E1" : C.border), width: 1.5 }, rectRadius: 0.12 });
+      s.addText(`ROUND ${rs.r}`, { x: cx, y: 1.08, w: cardW, h: 0.36, fontSize: 14, bold: true, color: C.gold, fontFace: F_NUM, align: "center" });
+      s.addText(`${rs.rWins} - ${rs.wWins}`, { x: cx, y: 1.58, w: cardW, h: 1.05, fontSize: 38, bold: true, color: "FFFFFF", fontFace: F_NUM, align: "center", valign: "middle" });
+      s.addShape(pptx.ShapeType.parallelogram, { x: cx + 0.22, y: 3.0, w: cardW - 0.44, h: 0.46, fill: { color: rWin ? C.red : (wWin ? C.white : C.surface2) } });
+      s.addText(rWin ? "RED WIN" : (wWin ? "WHITE WIN" : "DRAW"), { x: cx + 0.22, y: 3.0, w: cardW - 0.44, h: 0.46, fontSize: 13, bold: true, color: wWin ? "0F172A" : "FFFFFF", fontFace: F_NUM, align: "center", valign: "middle" });
     });
-    s.addText(`TOTAL SCORE  ：  紅組 ${cumRedWins}勝   -   ${cumWhiteWins}勝 白組`, { x: 0.6, y: 4.12, w: 8.8, h: 0.42, fontSize: 16, bold: true, color: C.gold, fontFace: F_JP, align: "center", valign: "middle" });
-    drawTugGauge(s, 0.8, 4.62, 8.4, 0.42, cumRedWins, cumWhiteWins);
+    const totalScoreTxt = isHidden
+      ? "TOTAL SCORE  ：  紅組 ??勝   -   ??勝 白組"
+      : `TOTAL SCORE  ：  紅組 ${cumRedWins}勝   -   ${cumWhiteWins}勝 白組`;
+    s.addText(totalScoreTxt, { x: 0.6, y: 3.96, w: 8.8, h: 0.4, fontSize: 16, bold: true, color: C.gold, fontFace: F_JP, align: "center", valign: "middle" });
+    if (isHidden) {
+      drawNeutralTugGauge(s, 0.8, 4.44, 8.4, 0.4);
+    } else {
+      drawTugGauge(s, 0.8, 4.44, 8.4, 0.4, cumRedWins, cumWhiteWins);
+      if (optPred && totalPredMatches > 0) {
+        const hitFontSz = userPredLabel.length > 12 ? 10.5 : 11.5;
+        s.addShape(pptx.ShapeType.roundRect, { x: 0.8, y: 4.98, w: 8.4, h: 0.36, fill: { color: C.surface2 }, line: { color: C.accent, width: 1 }, rectRadius: 0.14 });
+        s.addText(`累計  AI予想 的中率：${fmtHitRate(totalAiHits, totalPredMatches)}   ｜   ${userPredLabel} 的中率：${fmtHitRate(totalUserHits, totalPredMatches)}`, { x: 0.8, y: 4.98, w: 8.4, h: 0.36, fontSize: hitFontSz, bold: true, color: C.accent, fontFace: F_JP, align: "center", valign: "middle" });
+      }
+    }
   };
 
   const playedRounds = sess.schedule.filter(item => item.matches.some((_, idx) => isMatchValidOf(sess, matchId(item.r, idx))));
   playedRounds.forEach((item, rIdx) => {
     const validMatches = [];
-    let rWins = 0, wWins = 0, predTotal = 0, predHits = 0;
+    let rWins = 0, wWins = 0, predTotal = 0, aiHits = 0, userHits = 0;
     item.matches.forEach((m, idx) => {
       const id = matchId(item.r, idx); if (!isMatchValidOf(sess, id)) return;
       const sc = getScoreOf(sess, id), s1 = Number(sc.s1), s2 = Number(sc.s2);
       if (isTeam) { if (s1 > s2) rWins++; else if (s2 > s1) wWins++; }
-      const predSide = (m.pred === 1 || m.pred === 2) ? m.pred : 0;
-      if (predSide && s1 !== s2) { predTotal++; totalPredMatches++; if ((predSide === 1 && s1 > s2) || (predSide === 2 && s2 > s1)) { predHits++; totalPredHits++; } }
-      validMatches.push({ court: m.court, p1: m.p1, p2: m.p2, s1, s2, predSide });
+      const { aiPred, userPred } = ensureMatchPredictions(m, cachedRatings.ratings, false);
+      let aiHit = false, userHit = false;
+      if (s1 !== s2) {
+        predTotal++;
+        totalPredMatches++;
+        aiHit = (aiPred === 1 && s1 > s2) || (aiPred === 2 && s2 > s1);
+        userHit = (userPred === 1 && s1 > s2) || (userPred === 2 && s2 > s1);
+        if (aiHit) { aiHits++; totalAiHits++; }
+        if (userHit) { userHits++; totalUserHits++; }
+      }
+      validMatches.push({ court: m.court, p1: m.p1, p2: m.p2, s1, s2, aiPred, userPred, aiHit, userHit });
     });
     cumRedWins += rWins; cumWhiteWins += wWins;
     roundSummaries.push({ r: item.r, rWins, wWins });
@@ -8437,21 +9249,38 @@ async function generateBadmintonPptx() {
       const isMatchup = stage === "matchup", isPredict = stage === "predict", isResult = stage === "result", isScore = stage === "score";
       const showWinLose = isResult || isScore;
       const slideTitle = isMatchup ? `第${item.r}試合 対戦カード` : (isPredict ? `第${item.r}試合 勝利予想` : (isResult ? `第${item.r}試合 勝敗結果` : `第${item.r}試合 結果＆点数`));
-      const slideSub = isMatchup ? "MATCHUP" : (isPredict ? "PREDICTION" : (isResult ? (isTeam ? `紅組 ${rWins}勝 - 白組 ${wWins}勝` : "RESULT") : (isTeam ? `紅組 ${rWins}勝 - 白組 ${wWins}勝` : `${validMatches.length}試合`)));
+      const slideSub = isMatchup ? "MATCHUP" : (isPredict ? "AI vs PICK" : (isResult ? (isTeam ? `紅組 ${rWins}勝 - 白組 ${wWins}勝` : "RESULT") : (isTeam ? `紅組 ${rWins}勝 - 白組 ${wWins}勝` : `${validMatches.length}試合`)));
       const s = addSportSlide(slideTitle, slideSub, `ROUND ${item.r}`);
       validMatches.forEach((m, idx) => {
         const col = idx % cols, row = Math.floor(idx / cols), x = startX + col * (cardW + gapX), y = 0.8 + row * (cardH + gapY);
         const w1 = m.s1 > m.s2, w2 = m.s2 > m.s1;
         s.addShape(pptx.ShapeType.roundRect, { x, y, w: cardW, h: cardH, fill: { color: C.surface }, line: { color: C.border, width: 1 }, rectRadius: 0.08 });
-        s.addText(m.court, { x: x + 0.12, y: y + 0.03, w: cardW - 0.24, h: 0.22, fontSize: 9.5, bold: true, color: C.accent, fontFace: F_JP });
+        s.addText(m.court, { x: x + 0.12, y: y + 0.03, w: 1.3, h: 0.22, fontSize: 9.5, bold: true, color: C.accent, fontFace: F_JP });
+
+        if (optPred && (isPredict || showWinLose)) {
+          const aiLbl = predSideLbl(m.aiPred);
+          const userLbl = predSideLbl(m.userPred);
+          const predHeaderTxt = isPredict
+            ? `AI予想:${aiLbl} ｜ ${userPredShort}:${userLbl}`
+            : (m.s1 !== m.s2
+              ? `AI(${aiLbl}):${m.aiHit ? "🎯的中" : "❌ハズレ"} ｜ ${userPredShort}(${userLbl}):${m.userHit ? "🎯的中" : "❌ハズレ"}`
+              : `AI予想:${aiLbl} ｜ ${userPredShort}:${userLbl}`);
+          const predHeaderCol = isPredict ? (m.aiPred !== m.userPred ? C.gold : C.accent) : C.text;
+          const predFontSz = cols === 1 ? (userPredShort.length > 8 ? 8.8 : 9.5) : (userPredShort.length > 6 ? 6.8 : 7.4);
+          s.addText(predHeaderTxt, { x: x + 1.25, y: y + 0.03, w: cardW - 1.35, h: 0.22, fontSize: predFontSz, bold: true, color: predHeaderCol, fontFace: F_JP, align: "right" });
+        }
+
         const innerY = y + 0.27, innerH = cardH - 0.34, scoreW = cols === 1 ? 1.65 : 1.15, sideW = (cardW - scoreW - 0.24) / 2, nameFontSz = cols === 1 ? 14 : (n > 6 ? 10 : 11.5);
 
         let p1Fill = isTeam ? C.redDark : C.surface2, p1Line = isTeam ? C.red : C.border, p1LineW = 1.2, p1TextCol = C.text, p1Sub = "";
-        if (isPredict && m.predSide === 1) { p1Line = C.accent; p1LineW = 2.4; p1TextCol = C.accent; p1Sub = "\nWIN?"; }
-        else if (showWinLose) {
+        if (isPredict && optPred) {
+          if (m.aiPred === 1 && m.userPred === 1) { p1Line = C.accent; p1LineW = 2.4; p1TextCol = C.accent; p1Sub = `\nAI & ${userPredShort}`; }
+          else if (m.aiPred === 1) { p1Line = C.accent; p1LineW = 2.2; p1TextCol = C.accent; p1Sub = "\nAI予想"; }
+          else if (m.userPred === 1) { p1Line = C.gold; p1LineW = 2.2; p1TextCol = C.gold; p1Sub = `\n${userPredShort}`; }
+        } else if (showWinLose) {
           p1Fill = isTeam ? (w1 ? C.redDark : C.redDim) : (w1 ? C.surface2 : C.bg);
           p1Line = w1 ? C.gold : (isTeam ? "5A1E30" : C.border); p1LineW = w1 ? 2.2 : 0.8; p1TextCol = w1 ? C.gold : (w2 ? C.dimText : C.text);
-          if (w1) p1Sub = (optPred && m.predSide === 1) ? "\n★ WIN (的中)" : "\n★ WIN"; else if (optPred && m.predSide === 1) p1Sub = "\n[予想]";
+          if (w1) p1Sub = "\n★ WIN";
         }
         s.addShape(pptx.ShapeType.roundRect, { x: x + 0.08, y: innerY, w: sideW, h: innerH, fill: { color: p1Fill }, line: { color: p1Line, width: p1LineW }, rectRadius: 0.06 });
         s.addText(`${m.p1[0]} / ${m.p1[1]}${p1Sub}`, { x: x + 0.1, y: innerY, w: sideW - 0.04, h: innerH, fontSize: nameFontSz, bold: true, color: p1TextCol, fontFace: F_JP, align: "center", valign: "middle" });
@@ -8462,44 +9291,65 @@ async function generateBadmintonPptx() {
         s.addText(centerText, { x: x + 0.12 + sideW, y: innerY, w: scoreW, h: innerH, fontSize: centerFontSz, bold: true, color: centerColor, fontFace: F_NUM, align: "center", valign: "middle" });
 
         let p2Fill = isTeam ? C.whiteDark : C.surface2, p2Line = isTeam ? "CBD5E1" : C.border, p2LineW = 1.2, p2TextCol = C.text, p2Sub = "";
-        if (isPredict && m.predSide === 2) { p2Line = C.accent; p2LineW = 2.4; p2TextCol = C.accent; p2Sub = "\nWIN?"; }
-        else if (showWinLose) {
+        if (isPredict && optPred) {
+          if (m.aiPred === 2 && m.userPred === 2) { p2Line = C.accent; p2LineW = 2.4; p2TextCol = C.accent; p2Sub = `\nAI & ${userPredShort}`; }
+          else if (m.aiPred === 2) { p2Line = C.accent; p2LineW = 2.2; p2TextCol = C.accent; p2Sub = "\nAI予想"; }
+          else if (m.userPred === 2) { p2Line = C.gold; p2LineW = 2.2; p2TextCol = C.gold; p2Sub = `\n${userPredShort}`; }
+        } else if (showWinLose) {
           p2Fill = isTeam ? (w2 ? C.whiteDark : C.whiteDim) : (w2 ? C.surface2 : C.bg);
           p2Line = w2 ? C.gold : (isTeam ? "3B4A66" : C.border); p2LineW = w2 ? 2.2 : 0.8; p2TextCol = w2 ? C.gold : (w1 ? C.dimText : C.text);
-          if (w2) p2Sub = (optPred && m.predSide === 2) ? "\n★ WIN (的中)" : "\n★ WIN"; else if (optPred && m.predSide === 2) p2Sub = "\n[予想]";
+          if (w2) p2Sub = "\n★ WIN";
         }
         s.addShape(pptx.ShapeType.roundRect, { x: x + 0.16 + sideW + scoreW, y: innerY, w: sideW, h: innerH, fill: { color: p2Fill }, line: { color: p2Line, width: p2LineW }, rectRadius: 0.06 });
         s.addText(`${m.p2[0]} / ${m.p2[1]}${p2Sub}`, { x: x + 0.18 + sideW + scoreW, y: innerY, w: sideW - 0.04, h: innerH, fontSize: nameFontSz, bold: true, color: p2TextCol, fontFace: F_JP, align: "center", valign: "middle" });
       });
       if (isScore && optPred && predTotal > 0) {
-        s.addShape(pptx.ShapeType.roundRect, { x: 6.3, y: 5.14, w: 3.35, h: 0.34, fill: { color: C.surface2 }, line: { color: C.accent, width: 1 }, rectRadius: 0.15 });
-        s.addText(`予想的中率：${((predHits / predTotal) * 100).toFixed(1)}%（${predHits}/${predTotal}）`, { x: 6.3, y: 5.14, w: 3.35, h: 0.34, fontSize: 11.5, bold: true, color: C.accent, fontFace: F_JP, align: "center", valign: "middle" });
+        const roundHitFontSz = userPredLabel.length > 12 ? 10.5 : 11.5;
+        s.addShape(pptx.ShapeType.roundRect, { x: 0.35, y: 5.14, w: 9.3, h: 0.34, fill: { color: C.surface2 }, line: { color: C.accent, width: 1 }, rectRadius: 0.15 });
+        s.addText(`AI予想 的中率：${fmtHitRate(aiHits, predTotal)}   ｜   ${userPredLabel} 的中率：${fmtHitRate(userHits, predTotal)}`, { x: 0.35, y: 5.14, w: 9.3, h: 0.34, fontSize: roundHitFontSz, bold: true, color: C.accent, fontFace: F_JP, align: "center", valign: "middle" });
       }
     });
     if (isTeam && optMid && (rIdx + 1) % 4 === 0 && (rIdx + 1) < playedRounds.length) {
       const chunk = roundSummaries.slice(rIdx - 3, rIdx + 1);
-      addMidSummarySlide(chunk, `中間発表（第${chunk[0].r}〜第${chunk[chunk.length - 1].r}試合）`);
+      const midTitle = `中間発表（第${chunk[0].r}〜第${chunk[chunk.length - 1].r}試合）`;
+      if (optStep) addMidSummarySlide(chunk, midTitle, true);
+      addMidSummarySlide(chunk, midTitle, false);
     }
   });
 
   if (optPhoto) addPhotoPlaceholder("思い出・オフショット", "ここに余興や試合中のベストショット写真を挿入してください\n（不要な場合はこのスライドを削除してください）");
 
   if (isTeam) {
-    const ts = aggregateTeamStats(sess), s = addSportSlide("紅白戦 最終結果", `TOTAL ${ts.validMatches} MATCHES`, "FINAL");
-    const winBanner = ts.winner === "red" ? "🏆 WINNER : 紅組" : (ts.winner === "white" ? "🏆 WINNER : 白組" : "🤝 DRAW");
-    s.addShape(pptx.ShapeType.parallelogram, { x: 2.1, y: 0.85, w: 5.8, h: 0.68, fill: { color: ts.winner === "red" ? C.red : (ts.winner === "white" ? C.white : C.surface2) } });
-    s.addText(winBanner, { x: 2.1, y: 0.85, w: 5.8, h: 0.68, fontSize: 26, bold: true, color: ts.winner === "white" ? "0F172A" : "FFFFFF", fontFace: F_JP, align: "center", valign: "middle" });
-    s.addShape(pptx.ShapeType.roundRect, { x: 0.55, y: 1.72, w: 4.1, h: 2.65, fill: { color: ts.winner === "red" ? C.redDark : C.redDim }, line: { color: ts.winner === "red" ? C.gold : C.red, width: ts.winner === "red" ? 3 : 1.2 }, rectRadius: 0.14 });
-    s.addText("TEAM RED  紅組", { x: 0.55, y: 1.88, w: 4.1, h: 0.4, fontSize: 18, bold: true, color: C.redSoft, fontFace: F_JP, align: "center" });
-    s.addText(`${ts.red.wins}`, { x: 0.55, y: 2.32, w: 4.1, h: 1.3, fontSize: 68, bold: true, color: "FFFFFF", fontFace: F_NUM, align: "center", valign: "middle" });
-    s.addText(`総得点 ${ts.red.pf}  /  得失点差 ${ts.red.diff >= 0 ? "+" : ""}${ts.red.diff}`, { x: 0.55, y: 3.78, w: 4.1, h: 0.4, fontSize: 14, bold: true, color: C.text, fontFace: F_JP, align: "center" });
-    s.addText("VS", { x: 4.65, y: 2.75, w: 0.7, h: 0.7, fontSize: 28, bold: true, color: C.gold, fontFace: F_NUM, align: "center", valign: "middle" });
-    s.addShape(pptx.ShapeType.roundRect, { x: 5.35, y: 1.72, w: 4.1, h: 2.65, fill: { color: ts.winner === "white" ? C.whiteDark : C.whiteDim }, line: { color: ts.winner === "white" ? C.gold : "CBD5E1", width: ts.winner === "white" ? 3 : 1.2 }, rectRadius: 0.14 });
-    s.addText("TEAM WHITE  白組", { x: 5.35, y: 1.88, w: 4.1, h: 0.4, fontSize: 18, bold: true, color: C.white, fontFace: F_JP, align: "center" });
-    s.addText(`${ts.white.wins}`, { x: 5.35, y: 2.32, w: 4.1, h: 1.3, fontSize: 68, bold: true, color: "FFFFFF", fontFace: F_NUM, align: "center", valign: "middle" });
-    s.addText(`総得点 ${ts.white.pf}  /  得失点差 ${ts.white.diff >= 0 ? "+" : ""}${ts.white.diff}`, { x: 5.35, y: 3.78, w: 4.1, h: 0.4, fontSize: 14, bold: true, color: C.text, fontFace: F_JP, align: "center" });
-    drawTugGauge(s, 0.55, 4.58, 8.9, 0.42, ts.red.wins, ts.white.wins);
-    if (optPred && totalPredMatches > 0) s.addText(`大会通算 勝利予想的中率：${((totalPredHits / totalPredMatches) * 100).toFixed(1)}%（${totalPredHits} / ${totalPredMatches}試合的中）`, { x: 0.55, y: 5.1, w: 8.9, h: 0.35, fontSize: 13, bold: true, color: C.accent, fontFace: F_JP, align: "center", valign: "middle" });
+    const ts = aggregateTeamStats(sess);
+    const addFinalResultSlide = (isHidden = false) => {
+      const s = addSportSlide("紅白戦 最終結果", `TOTAL ${ts.validMatches} MATCHES`, "FINAL");
+      if (isHidden) {
+        s.addShape(pptx.ShapeType.parallelogram, { x: 2.1, y: 0.85, w: 5.8, h: 0.68, fill: { color: C.surface2 }, line: { color: C.gold, width: 2.5 } });
+        s.addText("🏆 WINNER : ???", { x: 2.1, y: 0.85, w: 5.8, h: 0.68, fontSize: 26, bold: true, color: C.gold, fontFace: F_JP, align: "center", valign: "middle" });
+      } else {
+        const winBanner = ts.winner === "red" ? "🏆 WINNER : 紅組" : (ts.winner === "white" ? "🏆 WINNER : 白組" : "🤝 DRAW");
+        s.addShape(pptx.ShapeType.parallelogram, { x: 2.1, y: 0.85, w: 5.8, h: 0.68, fill: { color: ts.winner === "red" ? C.red : (ts.winner === "white" ? C.white : C.surface2) } });
+        s.addText(winBanner, { x: 2.1, y: 0.85, w: 5.8, h: 0.68, fontSize: 26, bold: true, color: ts.winner === "white" ? "0F172A" : "FFFFFF", fontFace: F_JP, align: "center", valign: "middle" });
+      }
+      s.addShape(pptx.ShapeType.roundRect, { x: 0.55, y: 1.72, w: 4.1, h: 2.65, fill: { color: isHidden ? C.redDark : (ts.winner === "red" ? C.redDark : C.redDim) }, line: { color: isHidden ? C.red : (ts.winner === "red" ? C.gold : C.red), width: isHidden ? 1.8 : (ts.winner === "red" ? 3 : 1.2) }, rectRadius: 0.14 });
+      s.addText("TEAM RED  紅組", { x: 0.55, y: 1.88, w: 4.1, h: 0.4, fontSize: 18, bold: true, color: C.redSoft, fontFace: F_JP, align: "center" });
+      s.addText(isHidden ? "??" : `${ts.red.wins}`, { x: 0.55, y: 2.32, w: 4.1, h: 1.3, fontSize: 68, bold: true, color: "FFFFFF", fontFace: F_NUM, align: "center", valign: "middle" });
+      s.addText(isHidden ? "総得点 ???  /  得失点差 ???" : `総得点 ${ts.red.pf}  /  得失点差 ${ts.red.diff >= 0 ? "+" : ""}${ts.red.diff}`, { x: 0.55, y: 3.78, w: 4.1, h: 0.4, fontSize: 14, bold: true, color: C.text, fontFace: F_JP, align: "center" });
+      s.addText("VS", { x: 4.65, y: 2.75, w: 0.7, h: 0.7, fontSize: 28, bold: true, color: C.gold, fontFace: F_NUM, align: "center", valign: "middle" });
+      s.addShape(pptx.ShapeType.roundRect, { x: 5.35, y: 1.72, w: 4.1, h: 2.65, fill: { color: isHidden ? C.whiteDark : (ts.winner === "white" ? C.whiteDark : C.whiteDim) }, line: { color: isHidden ? "CBD5E1" : (ts.winner === "white" ? C.gold : "CBD5E1"), width: isHidden ? 1.8 : (ts.winner === "white" ? 3 : 1.2) }, rectRadius: 0.14 });
+      s.addText("TEAM WHITE  白組", { x: 5.35, y: 1.88, w: 4.1, h: 0.4, fontSize: 18, bold: true, color: C.white, fontFace: F_JP, align: "center" });
+      s.addText(isHidden ? "??" : `${ts.white.wins}`, { x: 5.35, y: 2.32, w: 4.1, h: 1.3, fontSize: 68, bold: true, color: "FFFFFF", fontFace: F_NUM, align: "center", valign: "middle" });
+      s.addText(isHidden ? "総得点 ???  /  得失点差 ???" : `総得点 ${ts.white.pf}  /  得失点差 ${ts.white.diff >= 0 ? "+" : ""}${ts.white.diff}`, { x: 5.35, y: 3.78, w: 4.1, h: 0.4, fontSize: 14, bold: true, color: C.text, fontFace: F_JP, align: "center" });
+      if (!isHidden) {
+        drawTugGauge(s, 0.55, 4.58, 8.9, 0.42, ts.red.wins, ts.white.wins);
+        if (optPred && totalPredMatches > 0) {
+          const finalHitFontSz = userPredLabel.length > 12 ? 11 : 12.5;
+          s.addText(`大会通算  AI予想 的中率：${fmtHitRate(totalAiHits, totalPredMatches)}   ｜   ${userPredLabel} 的中率：${fmtHitRate(totalUserHits, totalPredMatches)}`, { x: 0.55, y: 5.1, w: 8.9, h: 0.35, fontSize: finalHitFontSz, bold: true, color: C.accent, fontFace: F_JP, align: "center", valign: "middle" });
+        }
+      }
+    };
+    if (optStep) addFinalResultSlide(true);
+    addFinalResultSlide(false);
   }
 
   const pList = Object.values(pMap).filter(p => p.games > 0).sort((a, b) => (b.wins / b.games) - (a.wins / a.games) || (b.pf - b.pa) - (a.pf - a.pa) || b.pf - a.pf);
@@ -8514,6 +9364,10 @@ async function generateBadmintonPptx() {
     s.addText(mvp.name, { x: 1.0, y: 1.85, w: 8.0, h: 1.4, fontSize: 52, bold: true, color: C.gold, fontFace: F_JP, align: "center", valign: "middle" });
     s.addText(`${mvp.wins}W - ${mvp.losses}L  (${((mvp.wins / mvp.games) * 100).toFixed(1)}%)`, { x: 1.2, y: 3.35, w: 7.6, h: 0.65, fontSize: 28, bold: true, color: "FFFFFF", fontFace: F_NUM, align: "center", valign: "middle" });
     s.addText(`得点 ${mvp.pf}  /  失点 ${mvp.pa}  /  得失点差 ${mvpDiff >= 0 ? "+" : ""}${mvpDiff}`, { x: 1.2, y: 4.15, w: 7.6, h: 0.5, fontSize: 18, bold: true, color: C.accent, fontFace: F_JP, align: "center", valign: "middle" });
+    if (!isTeam && optPred && totalPredMatches > 0) {
+      const mvpHitFontSz = userPredLabel.length > 12 ? 10.8 : 12;
+      s.addText(`大会通算  AI予想 的中率：${fmtHitRate(totalAiHits, totalPredMatches)}   ｜   ${userPredLabel} 的中率：${fmtHitRate(totalUserHits, totalPredMatches)}`, { x: 0.55, y: 5.2, w: 8.9, h: 0.32, fontSize: mvpHitFontSz, bold: true, color: C.accent, fontFace: F_JP, align: "center", valign: "middle" });
+    }
   }
 
   if (optAwards && pList.length > 0) {
@@ -8591,9 +9445,313 @@ async function generateBadmintonPptx() {
   showToast("スポーツ中継風PPTXをダウンロードしました！");
 }
 
+const pptxUserPredLabelEl = document.getElementById("pptxUserPredLabel");
+if (pptxUserPredLabelEl) {
+  if (typeof appState !== "undefined" && typeof appState.pptxUserPredLabel === "string") {
+    pptxUserPredLabelEl.value = appState.pptxUserPredLabel;
+  }
+  const onPptxPredLabelChange = () => {
+    if (typeof appState !== "undefined") {
+      appState.pptxUserPredLabel = pptxUserPredLabelEl.value;
+      saveState();
+    }
+  };
+  pptxUserPredLabelEl.addEventListener("input", onPptxPredLabelChange);
+  pptxUserPredLabelEl.addEventListener("change", onPptxPredLabelChange);
+}
 document.getElementById("btnExportPptx").onclick = () => {
   generateBadmintonPptx().catch(err => { alert("PPTXの作成中にエラーが発生しました: " + err.message); });
 };
+// ==========================================
+// 印刷用スコアシート（A4・2列×5行＝10面付）PDF出力
+// ==========================================
+function drawFittedCanvasText(ctx, text, x, y, maxW, basePx, minPx, fontWeight = "700", align = "left") {
+  const family = '"Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif';
+  let sz = basePx;
+  ctx.font = `${fontWeight} ${sz}px ${family}`;
+  while (sz > minPx && ctx.measureText(text).width > maxW) {
+    sz -= 1;
+    ctx.font = `${fontWeight} ${sz}px ${family}`;
+  }
+  let out = text;
+  if (ctx.measureText(out).width > maxW) {
+    while (out.length > 1 && ctx.measureText(out + "…").width > maxW) {
+      out = out.slice(0, -1);
+    }
+    out += "…";
+  }
+  ctx.textAlign = align;
+  ctx.fillText(out, x, y);
+  ctx.textAlign = "left";
+}
+
+function buildScoreSheetMatchesList(sess) {
+  const list = [];
+  const isTeam = sess?.config?.mode === "team";
+  (sess?.schedule || []).forEach(item => {
+    (item.matches || []).forEach((m, idx) => {
+      list.push({
+        r: item.r,
+        court: m.court || `コート${idx + 1}`,
+        p1: Array.isArray(m.p1) ? m.p1 : ["", ""],
+        p2: Array.isArray(m.p2) ? m.p2 : ["", ""],
+        isTeam
+      });
+    });
+  });
+  return list;
+}
+
+function renderScoreSheetPageCanvas(matchesChunk, pageIdx, totalPages, sess) {
+  const W = 1654, H = 2339; // A4 Portrait 200 DPI (210mm x 297mm)
+  const MM = W / 210;
+  const COLS = 2, ROWS = 5;
+  const CARD_W = 95 * MM;
+  const CARD_H = 55 * MM;
+  const MARGIN_X = 10 * MM;
+  const MARGIN_Y = 11 * MM;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+  const family = '"Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif';
+
+  // 白背景（印刷節約）
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, W, H);
+
+  // 余白ヘッダー（極薄グレー）
+  const dateStr = sess?.date || todayStr();
+  const titleStr = (sess?.config?.title || formatDateSlash(dateStr)).trim();
+  const pts = sess?.config?.matchPoints === 15 ? 15 : 21;
+  ctx.fillStyle = "#64748b";
+  ctx.textBaseline = "middle";
+  drawFittedCanvasText(ctx, `MatchFlow 印刷用スコアシート ｜ ${dateStr} ${titleStr}`, MARGIN_X, MARGIN_Y * 0.5, W - MARGIN_X * 2 - 220, 20, 14, "600", "left");
+  drawFittedCanvasText(ctx, `Page ${pageIdx + 1} / ${totalPages}`, W - MARGIN_X, MARGIN_Y * 0.5, 200, 20, 14, "600", "right");
+
+  // 切り取り用 破線グリッド（2列×5行）
+  ctx.save();
+  ctx.strokeStyle = "#94a3b8";
+  ctx.lineWidth = 1.4;
+  ctx.setLineDash([10, 7]);
+  for (let c = 0; c <= COLS; c++) {
+    const lx = MARGIN_X + c * CARD_W;
+    ctx.beginPath();
+    ctx.moveTo(lx, MARGIN_Y);
+    ctx.lineTo(lx, MARGIN_Y + ROWS * CARD_H);
+    ctx.stroke();
+  }
+  for (let r = 0; r <= ROWS; r++) {
+    const ly = MARGIN_Y + r * CARD_H;
+    ctx.beginPath();
+    ctx.moveTo(MARGIN_X, ly);
+    ctx.lineTo(MARGIN_X + COLS * CARD_W, ly);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 各カード描画（最大10枚）
+  matchesChunk.forEach((m, idx) => {
+    const col = idx % COLS;
+    const row = Math.floor(idx / COLS);
+    const x = MARGIN_X + col * CARD_W;
+    const y = MARGIN_Y + row * CARD_H;
+    const pad = 3.2 * MM;
+    const ix = x + pad;
+    const iy = y + pad;
+    const iw = CARD_W - pad * 2;
+    const ih = CARD_H - pad * 2;
+
+    // カード内枠
+    ctx.save();
+    ctx.strokeStyle = "#1e293b";
+    ctx.lineWidth = 2.0;
+    ctx.strokeRect(ix, iy, iw, ih);
+
+    // ヘッダー帯（ラウンド番号・コート名・ルール）
+    const hdrH = 9.2 * MM;
+    ctx.fillStyle = "#f1f5f9";
+    ctx.fillRect(ix + 1, iy + 1, iw - 2, hdrH - 1);
+    ctx.strokeStyle = "#334155";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(ix, iy + hdrH);
+    ctx.lineTo(ix + iw, iy + hdrH);
+    ctx.stroke();
+
+    // ラウンドバッジ
+    const rBadgeW = 19 * MM;
+    const rBadgeH = 6.6 * MM;
+    const rBadgeX = ix + 2 * MM;
+    const rBadgeY = iy + (hdrH - rBadgeH) / 2;
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(rBadgeX, rBadgeY, rBadgeW, rBadgeH);
+    ctx.fillStyle = "#ffffff";
+    ctx.textBaseline = "middle";
+    drawFittedCanvasText(ctx, `第${m.r}R`, rBadgeX + rBadgeW / 2, iy + hdrH / 2, rBadgeW - 6, 28, 18, "900", "center");
+
+    // コート名
+    ctx.fillStyle = "#0f172a";
+    drawFittedCanvasText(ctx, m.court, rBadgeX + rBadgeW + 2.5 * MM, iy + hdrH / 2, iw - rBadgeW - 24 * MM, 28, 18, "800", "left");
+
+    // 点数ルール表記
+    ctx.fillStyle = "#475569";
+    drawFittedCanvasText(ctx, `${pts}点`, ix + iw - 2 * MM, iy + hdrH / 2, 18 * MM, 20, 14, "700", "right");
+
+    // 対戦ペア＆スコア記入枠（2段）
+    const bodyY = iy + hdrH;
+    const footerH = 10.5 * MM;
+    const bodyH = ih - hdrH - footerH;
+    const rowH = bodyH / 2;
+    const scoreBoxW = 19 * MM;
+    const scoreBoxH = rowH - 3.6 * MM;
+    const scoreBoxX = ix + iw - scoreBoxW - 2.2 * MM;
+
+    const drawPairRow = (pair, sideIdx, ry) => {
+      const centerY = ry + rowH / 2;
+      let nameStartX = ix + 2.5 * MM;
+
+      if (m.isTeam) {
+        const tagW = 8.5 * MM;
+        const tagH = 7.2 * MM;
+        const tagY = centerY - tagH / 2;
+        if (sideIdx === 1) {
+          ctx.fillStyle = "#b91c1c";
+          ctx.fillRect(nameStartX, tagY, tagW, tagH);
+          ctx.fillStyle = "#ffffff";
+          drawFittedCanvasText(ctx, "紅", nameStartX + tagW / 2, centerY, tagW - 4, 24, 16, "900", "center");
+        } else {
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(nameStartX, tagY, tagW, tagH);
+          ctx.strokeStyle = "#334155";
+          ctx.lineWidth = 2.0;
+          ctx.strokeRect(nameStartX, tagY, tagW, tagH);
+          ctx.fillStyle = "#0f172a";
+          drawFittedCanvasText(ctx, "白", nameStartX + tagW / 2, centerY, tagW - 4, 24, 16, "900", "center");
+        }
+        nameStartX += tagW + 2.2 * MM;
+      }
+
+      const nameMaxW = scoreBoxX - nameStartX - 2.5 * MM;
+      const pairText = `${pair[0] || ""} ・ ${pair[1] || ""}`;
+      ctx.fillStyle = "#0f172a";
+      drawFittedCanvasText(ctx, pairText, nameStartX, centerY, nameMaxW, 30, 16, "800", "left");
+
+      // スコア手書き枠
+      const sbY = centerY - scoreBoxH / 2;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(scoreBoxX, sbY, scoreBoxW, scoreBoxH);
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 2.2;
+      ctx.strokeRect(scoreBoxX, sbY, scoreBoxW, scoreBoxH);
+    };
+
+    drawPairRow(m.p1, 1, bodyY);
+
+    // ペア間の区切り線
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(ix + 2 * MM, bodyY + rowH);
+    ctx.lineTo(ix + iw - 2 * MM, bodyY + rowH);
+    ctx.stroke();
+
+    drawPairRow(m.p2, 2, bodyY + rowH);
+
+    // フッター（審判・勝者サイン欄）
+    const fy = iy + ih - footerH;
+    ctx.strokeStyle = "#334155";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(ix, fy);
+    ctx.lineTo(ix + iw, fy);
+    ctx.stroke();
+
+    const fCenterY = fy + footerH * 0.56;
+    const fLineY = fy + footerH * 0.78;
+    ctx.fillStyle = "#0f172a";
+    ctx.font = `700 21px ${family}`;
+    ctx.textBaseline = "middle";
+    ctx.fillText("審判：", ix + 2.2 * MM, fCenterY);
+    ctx.strokeStyle = "#475569";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(ix + 11.5 * MM, fLineY);
+    ctx.lineTo(ix + 39.5 * MM, fLineY);
+    ctx.stroke();
+
+    ctx.fillText("勝者サイン：", ix + 42.5 * MM, fCenterY);
+    ctx.beginPath();
+    ctx.moveTo(ix + 60.5 * MM, fLineY);
+    ctx.lineTo(ix + iw - 2.2 * MM, fLineY);
+    ctx.stroke();
+
+    ctx.restore();
+  });
+
+  return canvas;
+}
+
+function openScoreSheetPrintFallback(pageDataUrls, titleStr) {
+  const win = window.open("", "_blank");
+  if (!win) {
+    alert("ポップアップがブロックされました。ブラウザのポップアップを許可して再実行してください。");
+    return false;
+  }
+  const imgsHtml = pageDataUrls.map((url, idx) =>
+    `<div class="sheet-page"><img src="${url}" alt="Score Sheet Page ${idx + 1}"></div>`
+  ).join("");
+  win.document.open();
+  win.document.write(`<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><title>${escapeHtmlMini(titleStr)} スコアシート</title>
+<style>
+  @page { size: A4 portrait; margin: 0; }
+  html, body { margin: 0; padding: 0; background: #fff; }
+  .sheet-page { width: 210mm; height: 297mm; page-break-after: always; overflow: hidden; }
+  .sheet-page:last-child { page-break-after: auto; }
+  .sheet-page img { width: 210mm; height: 297mm; display: block; }
+</style></head><body>${imgsHtml}<script>window.onload = function(){ window.focus(); window.print(); };<\/script></body></html>`);
+  win.document.close();
+  return true;
+}
+
+function exportScoreSheetPdf() {
+  const sess = cur();
+  const allMatches = buildScoreSheetMatchesList(sess);
+  if (allMatches.length === 0) {
+    alert("印刷する試合がありません。先に対戦表を作成してください。");
+    return;
+  }
+  const PER_PAGE = 10;
+  const totalPages = Math.ceil(allMatches.length / PER_PAGE);
+  const pageDataUrls = [];
+  for (let p = 0; p < totalPages; p++) {
+    const chunk = allMatches.slice(p * PER_PAGE, (p + 1) * PER_PAGE);
+    const canvas = renderScoreSheetPageCanvas(chunk, p, totalPages, sess);
+    pageDataUrls.push(canvas.toDataURL("image/png"));
+  }
+
+  const JsPdfCtor = (window.jspdf && window.jspdf.jsPDF) ? window.jspdf.jsPDF : (typeof window.jsPDF === "function" ? window.jsPDF : null);
+  const dateStr = sess?.date || todayStr();
+  if (JsPdfCtor) {
+    const pdf = new JsPdfCtor({ orientation: "portrait", unit: "mm", format: "a4" });
+    pageDataUrls.forEach((imgData, idx) => {
+      if (idx > 0) pdf.addPage();
+      pdf.addImage(imgData, "PNG", 0, 0, 210, 297);
+    });
+    pdf.save(`matchflow_scoresheet_${dateStr}.pdf`);
+    showToast(`📄 印刷用スコアシートPDFを作成しました（全${allMatches.length}試合・${totalPages}ページ）`);
+  } else {
+    const ok = openScoreSheetPrintFallback(pageDataUrls, sess?.config?.title || dateStr);
+    if (ok) showToast("🖨️ 印刷ダイアログから「PDFに保存」を選択してください");
+  }
+}
+
+document.getElementById("btnExportScoreSheetPdf").onclick = () => {
+  try { exportScoreSheetPdf(); }
+  catch (err) { alert("スコアシートPDFの作成中にエラーが発生しました: " + err.message); }
+};
+
 
 
 // ==========================================
@@ -8680,13 +9838,17 @@ document.getElementById("btnExecChatPaste").onclick = () => {
   items.forEach(({ name, gender }) => {
     let existing = appState.memberMaster.find(m => m.trim().toLowerCase() === name.toLowerCase());
     if (existing) {
-      if (gender && !appState.memberGenders[existing]) appState.memberGenders[existing] = gender;
+      if (gender && !appState.memberGenders[existing]) {
+        appState.memberGenders[existing] = gender;
+        touchMemberUpdatedAt(existing, ["gender"]);
+      }
       if (!appState.selectedAttendees.includes(existing)) appState.selectedAttendees.push(existing);
       matched++;
     } else {
       appState.memberMaster.push(name);
       if (gender) appState.memberGenders[name] = gender;
       if (appState.initialRatings[name] === undefined) appState.initialRatings[name] = DEFAULT_RATING;
+      touchMemberUpdatedAt(name, gender ? ["gender"] : ["updatedAt"]);
       if (!appState.selectedAttendees.includes(name)) appState.selectedAttendees.push(name);
       added++;
     }
@@ -8720,7 +9882,7 @@ function renderQuickPinUI() {
     if (oldBtn) oldBtn.remove();
     wrap.appendChild(createPlayerPickerButton({
       value: selEl.value, players: pool, placeholder, title,
-      allowClear: true, compact: false, teamMode: isTeam, redSet, showRateInBtn: false,
+      allowClear: true, compact: false, teamMode: isTeam, redSet, showRateInBtn: false, hideBadgesInBtn: true,
       usedSet: new Set(otherVal ? [otherVal] : []),
       onSelect: (val) => { selEl.value = val; renderQuickPinUI(); }
     }));
@@ -9017,9 +10179,10 @@ function reshuffleSingleCourt(r, cIdx) {
   roundObj.rest = roundPoolOrdered.filter(p => !activeInRound.has(p));
 
   if (sess.scores && sess.scores[id]) delete sess.scores[id];
-  if (isTeam) {
-    const r1 = getR(m.p1[0]) + getR(m.p1[1]), r2 = getR(m.p2[0]) + getR(m.p2[1]);
-    m.pred = Math.abs(r1 - r2) >= 0.05 ? (r1 > r2 ? 1 : 2) : (Math.random() < 0.5 ? 1 : 2);
+  if (!isNum) {
+    m.aiPred = computeAiPrediction(m, cachedRatings.ratings);
+    m.userPred = m.aiPred;
+    m.pred = m.userPred;
   }
   saveState();
   updateUIKeepScroll();
@@ -10061,8 +11224,12 @@ document.getElementById("btnSetupExpandAll").onclick = () => {
 document.getElementById("chkProgressivePairing").onchange = (e) => {
   selectedProgressivePairing = !!e.target.checked;
   updateSetupSummaryBadges();
+  syncSetupFormToCurrentConfig();
 };
-document.getElementById("inpRounds").addEventListener("input", updateSetupSummaryBadges);
+document.getElementById("inpRounds").addEventListener("input", () => {
+  updateSetupSummaryBadges();
+  syncSetupFormToCurrentConfig();
+});
 document.getElementById("btnExportCollapseAll").onclick = () => {
   document.querySelectorAll("#tab-export details.acc-card").forEach(d => { d.open = false; });
 };
@@ -10856,13 +12023,14 @@ function closeScoreDialModal() {
 
 function commitScoreDial() {
   if (!scoreDialCtx) return;
-  const { r, id, s1, s2 } = scoreDialCtx;
+  const { r, cIdx, id, s1, s2 } = scoreDialCtx;
   pushUndo(`第${r}R スコア入力`);
   if (s1 === "" && s2 === "") {
     delete cur().scores[id];
   } else {
     cur().scores[id] = { s1, s2 };
   }
+  touchMatchPlayersSkillAt(r, cIdx);
   closeScoreDialModal();
   saveState();
   updateUIKeepScroll();
