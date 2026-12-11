@@ -2184,7 +2184,8 @@
           <span>ステップ出力（各試合3枚＋中間発表・最終結果を伏せ→オープン2枚）</span>
           <input type="checkbox" id="chkPptxStepByStep" checked>
         </label>
-        <button class="action-btn btn-red" id="btnExportPptx" style="margin-bottom:0;">📥 結果発表PPTXを作成・ダウンロード</button>
+        <button class="action-btn btn-red" id="btnExportPptx">📥 結果発表PPTXを作成・ダウンロード</button>
+        <button class="action-btn btn-secondary btn-small" id="btnFillDummyScores" style="margin-bottom:0; font-size:12px;">🧪 確認用ダミースコアを一括入力</button>
       </div>
     </details>
 
@@ -2820,6 +2821,9 @@ function countValidMatches(session) {
     });
   });
   return { done, total };
+}
+function sortNamesJa(list) {
+  return [...(list || [])].sort((a, b) => String(a).localeCompare(String(b), "ja"));
 }
 function getSessionsForScope(scope) {
   if (scope === "current") return isCurNumberMode() ? [] : [cur()];
@@ -8157,8 +8161,8 @@ function generateResultReportImages() {
 function generateScheduleImage() {
   const courts = cur().config.courts, numCourts = courts.length, hasRest = cur().schedule.some(it => it.rest && it.rest.length > 0);
   const isNum = isCurNumberMode(), isTeam = isCurTeamMode(), showCh = !!appState.showChallenge && !isNum;
-  const redList = isTeam ? (cur().config.teams?.red || []) : [];
-  const whiteList = isTeam ? (cur().config.teams?.white || []) : [];
+  const redList = isTeam ? sortNamesJa(cur().config.teams?.red || []) : [];
+  const whiteList = isTeam ? sortNamesJa(cur().config.teams?.white || []) : [];
   const redSet = new Set(redList);
 
   const padX = 48, colRoundW = 136;
@@ -8187,14 +8191,15 @@ function generateScheduleImage() {
     let h = isTeam ? (hasCh ? 128 : 108) : (hasCh ? 94 : 78);
     if (hasRest && it.rest && it.rest.length) {
       if (isTeam) {
-        const rRest = it.rest.filter(p => redSet.has(p));
-        const wRest = it.rest.filter(p => !redSet.has(p));
+        const rRest = sortNamesJa(it.rest.filter(p => redSet.has(p)));
+        const wRest = sortNamesJa(it.rest.filter(p => !redSet.has(p)));
         const rLines = rRest.length ? wrapTextLines(mCtx, `紅：${rRest.join("・")}`, colRestW - 24) : [];
         const wLines = wRest.length ? wrapTextLines(mCtx, `白：${wRest.join("・")}`, colRestW - 24) : [];
         const totalL = Math.max(1, rLines.length + wLines.length);
         h = Math.max(h, totalL * 29 + 26);
       } else {
-        h = Math.max(h, wrapTextLines(mCtx, it.rest.join("・"), colRestW - 28).length * 32 + 26);
+        const restSorted = isNum ? it.rest : sortNamesJa(it.rest);
+        h = Math.max(h, wrapTextLines(mCtx, restSorted.join("・"), colRestW - 28).length * 32 + 26);
       }
     }
     return h;
@@ -8207,10 +8212,9 @@ function generateScheduleImage() {
 
   ctx.textAlign = "left"; ctx.textBaseline = "middle";
   ctx.font = `900 44px ${fontBase}`; ctx.fillStyle = "#ffffff";
-  const mTag = isTeam ? " [紅白戦]" : (cur().config.mode === "rating" ? " [実力拮抗]" : (cur().config.mode === "manual" ? " [任意(手動)]" : ""));
-  ctx.fillText(`${cur().config.title}（全${cur().schedule.length}R）${mTag}`, padX, 54);
+  ctx.fillText(`${cur().config.title}（全${cur().schedule.length}R）`, padX, 54);
   ctx.font = `700 23px ${fontBase}`; ctx.fillStyle = "#cbd5e1";
-  const pSummary = isNum ? `1番〜${cur().config.players.length}番` : cur().config.players.join("、");
+  const pSummary = isNum ? `1番〜${cur().config.players.length}番` : sortNamesJa(cur().config.players).join("、");
   let metaTxt = isTeam
     ? `${cur().date} ｜ ${getCurMatchPts()}点マッチ ｜ 紅組 ${redList.length}名 vs 白組 ${whiteList.length}名`
     : `${cur().date} ｜ ${getCurMatchPts()}点マッチ ｜ 参加(${cur().config.players.length}名)：${pSummary}`;
@@ -8339,8 +8343,8 @@ function generateScheduleImage() {
     if (hasRest) {
       const rx = colXs[1 + numCourts] + colRestW / 2;
       if (isTeam && item.rest && item.rest.length) {
-        const rRest = item.rest.filter(p => redSet.has(p));
-        const wRest = item.rest.filter(p => !redSet.has(p));
+        const rRest = sortNamesJa(item.rest.filter(p => redSet.has(p)));
+        const wRest = sortNamesJa(item.rest.filter(p => !redSet.has(p)));
         ctx.font = `700 22px ${fontBase}`;
         const rLines = rRest.length ? wrapTextLines(ctx, `紅：${rRest.join("・")}`, colRestW - 24).map(t => ({ t, c: "#b91c1c" })) : [];
         const wLines = wRest.length ? wrapTextLines(ctx, `白：${wRest.join("・")}`, colRestW - 24).map(t => ({ t, c: "#334155" })) : [];
@@ -8351,7 +8355,8 @@ function generateScheduleImage() {
           ctx.fillText(obj.t, rx, sy + li * 29);
         });
       } else {
-        const lines = wrapTextLines(ctx, (item.rest && item.rest.length) ? item.rest.join("・") : "なし", colRestW - 28);
+        const restSorted = (item.rest && item.rest.length) ? (isNum ? item.rest : sortNamesJa(item.rest)) : [];
+        const lines = wrapTextLines(ctx, restSorted.length ? restSorted.join("・") : "なし", colRestW - 28);
         ctx.font = `700 24px ${fontBase}`; ctx.fillStyle = "#475569";
         const sy = curY + rH / 2 - ((lines.length - 1) * 32) / 2;
         lines.forEach((ln, li) => ctx.fillText(ln, rx, sy + li * 32));
@@ -8477,9 +8482,10 @@ document.getElementById("btnSaveImage").onclick = () => {
 
 function buildScheduleShareText() {
   const isTeam = isCurTeamMode();
+  const isNum = isCurNumberMode();
   const lines = [`【${cur().config.title}】${cur().date}（${getCurMatchPts()}点マッチ）`, ""];
-  const redList = isTeam ? (cur().config.teams?.red || []) : [];
-  const whiteList = isTeam ? (cur().config.teams?.white || []) : [];
+  const redList = isTeam ? sortNamesJa(cur().config.teams?.red || []) : [];
+  const whiteList = isTeam ? sortNamesJa(cur().config.teams?.white || []) : [];
   const redSet = new Set(redList);
   if (isTeam) {
     lines.push(`■ 紅組メンバー（${redList.length}名）：${redList.join("・")}`);
@@ -8491,12 +8497,13 @@ function buildScheduleShareText() {
     item.matches.forEach(m => lines.push(`  ${m.court}: ${isTeam ? "[紅]" : ""}${m.p1[0]}・${m.p1[1]} vs ${isTeam ? "[白]" : ""}${m.p2[0]}・${m.p2[1]}`));
     if (item.rest && item.rest.length) {
       if (isTeam) {
-        const rRest = item.rest.filter(p => redSet.has(p));
-        const wRest = item.rest.filter(p => !redSet.has(p));
+        const rRest = sortNamesJa(item.rest.filter(p => redSet.has(p)));
+        const wRest = sortNamesJa(item.rest.filter(p => !redSet.has(p)));
         if (rRest.length) lines.push(`  休憩(紅): ${rRest.join("・")}`);
         if (wRest.length) lines.push(`  休憩(白): ${wRest.join("・")}`);
       } else {
-        lines.push(`  休憩: ${item.rest.join("・")}`);
+        const restSorted = isNum ? item.rest : sortNamesJa(item.rest);
+        lines.push(`  休憩: ${restSorted.join("・")}`);
       }
     }
   });
@@ -9163,7 +9170,7 @@ async function generateBadmintonPptx() {
   {
     const s = addSportSlide("参加者一覧（敬称略）", `TOTAL ${cfg.players.length} PLAYERS`, "ROSTER");
     if (isTeam) {
-      const redList = cfg.teams?.red || [], whiteList = cfg.teams?.white || [];
+      const redList = sortNamesJa(cfg.teams?.red || []), whiteList = sortNamesJa(cfg.teams?.white || []);
       const drawTeamPanel = (xPos, titleEn, titleJp, list, borderCol, bgCol, badgeCol, badgeTextCol) => {
         s.addShape(pptx.ShapeType.roundRect, { x: xPos, y: 0.88, w: 4.25, h: 4.38, fill: { color: bgCol }, line: { color: borderCol, width: 2 }, rectRadius: 0.1 });
         s.addShape(pptx.ShapeType.parallelogram, { x: xPos + 0.18, y: 1.02, w: 3.88, h: 0.46, fill: { color: badgeCol } });
@@ -9175,8 +9182,9 @@ async function generateBadmintonPptx() {
       s.addText("VS", { x: 4.55, y: 2.65, w: 0.9, h: 0.7, fontSize: 28, bold: true, color: C.gold, fontFace: F_NUM, align: "center", valign: "middle" });
       drawTeamPanel(5.4, "TEAM WHITE", "白組", whiteList, "CBD5E1", C.whiteDark, C.white, "0F172A");
     } else {
-      const cols = cfg.players.length > 18 ? 4 : 3, rows = Math.ceil(cfg.players.length / cols), cellW = 9.0 / cols, cellH = Math.min(0.55, 4.1 / Math.max(rows, 1));
-      cfg.players.forEach((name, idx) => {
+      const rosterPlayers = sortNamesJa(cfg.players || []);
+      const cols = rosterPlayers.length > 18 ? 4 : 3, rows = Math.ceil(rosterPlayers.length / cols), cellW = 9.0 / cols, cellH = Math.min(0.55, 4.1 / Math.max(rows, 1));
+      rosterPlayers.forEach((name, idx) => {
         const r = Math.floor(idx / cols), c = idx % cols;
         s.addShape(pptx.ShapeType.roundRect, { x: 0.5 + c * cellW + 0.06, y: 0.95 + r * cellH + 0.05, w: cellW - 0.12, h: cellH - 0.1, fill: { color: C.surface2 }, line: { color: C.border, width: 1 }, rectRadius: 0.08 });
         s.addText(name, { x: 0.5 + c * cellW + 0.06, y: 0.95 + r * cellH + 0.05, w: cellW - 0.12, h: cellH - 0.1, fontSize: 13, bold: true, color: C.text, fontFace: F_JP, align: "center", valign: "middle" });
@@ -9462,6 +9470,68 @@ if (pptxUserPredLabelEl) {
 document.getElementById("btnExportPptx").onclick = () => {
   generateBadmintonPptx().catch(err => { alert("PPTXの作成中にエラーが発生しました: " + err.message); });
 };
+
+function generateDummyMatchScore(pts, deuceRule, deuceCap) {
+  let winScore = pts;
+  let loseScore;
+  if (deuceRule === "deuce" && Math.random() < 0.18) {
+    const maxDeuceWin = Math.min(deuceCap, pts + 4);
+    const minDeuceWin = Math.min(deuceCap, pts + 1);
+    winScore = minDeuceWin + Math.floor(Math.random() * (maxDeuceWin - minDeuceWin + 1));
+    loseScore = (winScore === deuceCap && Math.random() < 0.35) ? (deuceCap - 1) : (winScore - 2);
+  } else {
+    const minLose = Math.max(5, pts - 11);
+    const maxLose = deuceRule === "cap" ? (pts - 1) : (pts - 2);
+    loseScore = minLose + Math.floor(Math.random() * (maxLose - minLose + 1));
+  }
+  const side1Wins = Math.random() < 0.5;
+  return side1Wins
+    ? { s1: String(winScore), s2: String(loseScore) }
+    : { s1: String(loseScore), s2: String(winScore) };
+}
+
+function fillDummyScoresForTest() {
+  if (isCurNumberMode()) {
+    showToast("番号のみモードではダミースコア入力を使用できません");
+    return false;
+  }
+  const { done, total } = countValidMatches(cur());
+  if (total === 0) {
+    showToast("先に対戦表を作成してください");
+    return false;
+  }
+  if (done > 0) {
+    if (!confirm(`⚠ 現在 ${done}試合のスコアが入力済みです！\nダミースコアを一括入力すると、既存のスコアがすべて上書き消去されます。\n本当に実行しますか？`)) {
+      return false;
+    }
+    if (!confirm(`最終確認：既存の ${done}試合のスコアを上書きして確認用ダミースコアを入力しますか？\n※実行後もヘッダーの「戻す」ボタンで完全に復元できます。`)) {
+      return false;
+    }
+  } else {
+    if (!confirm("全試合に確認用のダミースコアを入力しますか？\n（テスト後はヘッダーの「戻す」または「スコアのみリセット」で消去できます）")) {
+      return false;
+    }
+  }
+  pushUndo("ダミースコア一括入力");
+  const pts = getCurMatchPts();
+  const deuceRule = getCurDeuceRule();
+  const deuceCap = getCurDeuceCap();
+  if (!cur().scores || typeof cur().scores !== "object") cur().scores = {};
+  (cur().schedule || []).forEach(item => {
+    (item.matches || []).forEach((_, idx) => {
+      cur().scores[matchId(item.r, idx)] = generateDummyMatchScore(pts, deuceRule, deuceCap);
+    });
+  });
+  saveState();
+  renderAll();
+  showToast("🧪 ダミースコアを入力しました（テスト後は「戻す」で元に戻せます）");
+  return true;
+}
+
+const btnFillDummyScoresEl = document.getElementById("btnFillDummyScores");
+if (btnFillDummyScoresEl) {
+  btnFillDummyScoresEl.onclick = () => { fillDummyScoresForTest(); };
+}
 // ==========================================
 // 印刷用スコアシート（A4・2列×5行＝10面付）PDF出力
 // ==========================================
@@ -9503,7 +9573,10 @@ function buildScoreSheetMatchesList(sess) {
 }
 
 function renderScoreSheetPageCanvas(matchesChunk, pageIdx, totalPages, sess) {
-  const W = 1654, H = 2339; // A4 Portrait 200 DPI (210mm x 297mm)
+  const W = 1240, H = 1754; // A4 Portrait 150 DPI (210mm x 297mm) - 軽量PDF最適化
+  const SC = W / 1654;
+  const px = (v) => Math.round(v * SC);
+  const lw = (v) => Math.max(1, v * SC);
   const MM = W / 210;
   const COLS = 2, ROWS = 5;
   const CARD_W = 95 * MM;
@@ -9517,7 +9590,7 @@ function renderScoreSheetPageCanvas(matchesChunk, pageIdx, totalPages, sess) {
   const ctx = canvas.getContext("2d");
   const family = '"Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif';
 
-  // 白背景（印刷節約）
+  // 白背景（印刷節約＆JPEG圧縮透過対策）
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, W, H);
 
@@ -9527,14 +9600,14 @@ function renderScoreSheetPageCanvas(matchesChunk, pageIdx, totalPages, sess) {
   const pts = sess?.config?.matchPoints === 15 ? 15 : 21;
   ctx.fillStyle = "#64748b";
   ctx.textBaseline = "middle";
-  drawFittedCanvasText(ctx, `MatchFlow 印刷用スコアシート ｜ ${dateStr} ${titleStr}`, MARGIN_X, MARGIN_Y * 0.5, W - MARGIN_X * 2 - 220, 20, 14, "600", "left");
-  drawFittedCanvasText(ctx, `Page ${pageIdx + 1} / ${totalPages}`, W - MARGIN_X, MARGIN_Y * 0.5, 200, 20, 14, "600", "right");
+  drawFittedCanvasText(ctx, `MatchFlow 印刷用スコアシート ｜ ${dateStr} ${titleStr}`, MARGIN_X, MARGIN_Y * 0.5, W - MARGIN_X * 2 - px(220), px(20), px(14), "600", "left");
+  drawFittedCanvasText(ctx, `Page ${pageIdx + 1} / ${totalPages}`, W - MARGIN_X, MARGIN_Y * 0.5, px(200), px(20), px(14), "600", "right");
 
   // 切り取り用 破線グリッド（2列×5行）
   ctx.save();
   ctx.strokeStyle = "#94a3b8";
-  ctx.lineWidth = 1.4;
-  ctx.setLineDash([10, 7]);
+  ctx.lineWidth = lw(1.4);
+  ctx.setLineDash([Math.round(10 * SC), Math.round(7 * SC)]);
   for (let c = 0; c <= COLS; c++) {
     const lx = MARGIN_X + c * CARD_W;
     ctx.beginPath();
@@ -9566,7 +9639,7 @@ function renderScoreSheetPageCanvas(matchesChunk, pageIdx, totalPages, sess) {
     // カード内枠
     ctx.save();
     ctx.strokeStyle = "#1e293b";
-    ctx.lineWidth = 2.0;
+    ctx.lineWidth = lw(2.0);
     ctx.strokeRect(ix, iy, iw, ih);
 
     // ヘッダー帯（ラウンド番号・コート名・ルール）
@@ -9574,7 +9647,7 @@ function renderScoreSheetPageCanvas(matchesChunk, pageIdx, totalPages, sess) {
     ctx.fillStyle = "#f1f5f9";
     ctx.fillRect(ix + 1, iy + 1, iw - 2, hdrH - 1);
     ctx.strokeStyle = "#334155";
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = lw(1.6);
     ctx.beginPath();
     ctx.moveTo(ix, iy + hdrH);
     ctx.lineTo(ix + iw, iy + hdrH);
@@ -9589,15 +9662,15 @@ function renderScoreSheetPageCanvas(matchesChunk, pageIdx, totalPages, sess) {
     ctx.fillRect(rBadgeX, rBadgeY, rBadgeW, rBadgeH);
     ctx.fillStyle = "#ffffff";
     ctx.textBaseline = "middle";
-    drawFittedCanvasText(ctx, `第${m.r}R`, rBadgeX + rBadgeW / 2, iy + hdrH / 2, rBadgeW - 6, 28, 18, "900", "center");
+    drawFittedCanvasText(ctx, `第${m.r}R`, rBadgeX + rBadgeW / 2, iy + hdrH / 2, rBadgeW - px(6), px(28), px(18), "900", "center");
 
     // コート名
     ctx.fillStyle = "#0f172a";
-    drawFittedCanvasText(ctx, m.court, rBadgeX + rBadgeW + 2.5 * MM, iy + hdrH / 2, iw - rBadgeW - 24 * MM, 28, 18, "800", "left");
+    drawFittedCanvasText(ctx, m.court, rBadgeX + rBadgeW + 2.5 * MM, iy + hdrH / 2, iw - rBadgeW - 24 * MM, px(28), px(18), "800", "left");
 
     // 点数ルール表記
     ctx.fillStyle = "#475569";
-    drawFittedCanvasText(ctx, `${pts}点`, ix + iw - 2 * MM, iy + hdrH / 2, 18 * MM, 20, 14, "700", "right");
+    drawFittedCanvasText(ctx, `${pts}点`, ix + iw - 2 * MM, iy + hdrH / 2, 18 * MM, px(20), px(14), "700", "right");
 
     // 対戦ペア＆スコア記入枠（2段）
     const bodyY = iy + hdrH;
@@ -9620,15 +9693,15 @@ function renderScoreSheetPageCanvas(matchesChunk, pageIdx, totalPages, sess) {
           ctx.fillStyle = "#b91c1c";
           ctx.fillRect(nameStartX, tagY, tagW, tagH);
           ctx.fillStyle = "#ffffff";
-          drawFittedCanvasText(ctx, "紅", nameStartX + tagW / 2, centerY, tagW - 4, 24, 16, "900", "center");
+          drawFittedCanvasText(ctx, "紅", nameStartX + tagW / 2, centerY, tagW - px(4), px(24), px(16), "900", "center");
         } else {
           ctx.fillStyle = "#ffffff";
           ctx.fillRect(nameStartX, tagY, tagW, tagH);
           ctx.strokeStyle = "#334155";
-          ctx.lineWidth = 2.0;
+          ctx.lineWidth = lw(2.0);
           ctx.strokeRect(nameStartX, tagY, tagW, tagH);
           ctx.fillStyle = "#0f172a";
-          drawFittedCanvasText(ctx, "白", nameStartX + tagW / 2, centerY, tagW - 4, 24, 16, "900", "center");
+          drawFittedCanvasText(ctx, "白", nameStartX + tagW / 2, centerY, tagW - px(4), px(24), px(16), "900", "center");
         }
         nameStartX += tagW + 2.2 * MM;
       }
@@ -9636,14 +9709,14 @@ function renderScoreSheetPageCanvas(matchesChunk, pageIdx, totalPages, sess) {
       const nameMaxW = scoreBoxX - nameStartX - 2.5 * MM;
       const pairText = `${pair[0] || ""} ・ ${pair[1] || ""}`;
       ctx.fillStyle = "#0f172a";
-      drawFittedCanvasText(ctx, pairText, nameStartX, centerY, nameMaxW, 30, 16, "800", "left");
+      drawFittedCanvasText(ctx, pairText, nameStartX, centerY, nameMaxW, px(30), px(16), "800", "left");
 
       // スコア手書き枠
       const sbY = centerY - scoreBoxH / 2;
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(scoreBoxX, sbY, scoreBoxW, scoreBoxH);
       ctx.strokeStyle = "#0f172a";
-      ctx.lineWidth = 2.2;
+      ctx.lineWidth = lw(2.2);
       ctx.strokeRect(scoreBoxX, sbY, scoreBoxW, scoreBoxH);
     };
 
@@ -9651,7 +9724,7 @@ function renderScoreSheetPageCanvas(matchesChunk, pageIdx, totalPages, sess) {
 
     // ペア間の区切り線
     ctx.strokeStyle = "#cbd5e1";
-    ctx.lineWidth = 1.4;
+    ctx.lineWidth = lw(1.4);
     ctx.beginPath();
     ctx.moveTo(ix + 2 * MM, bodyY + rowH);
     ctx.lineTo(ix + iw - 2 * MM, bodyY + rowH);
@@ -9662,7 +9735,7 @@ function renderScoreSheetPageCanvas(matchesChunk, pageIdx, totalPages, sess) {
     // フッター（審判・勝者サイン欄）
     const fy = iy + ih - footerH;
     ctx.strokeStyle = "#334155";
-    ctx.lineWidth = 1.4;
+    ctx.lineWidth = lw(1.4);
     ctx.beginPath();
     ctx.moveTo(ix, fy);
     ctx.lineTo(ix + iw, fy);
@@ -9671,11 +9744,11 @@ function renderScoreSheetPageCanvas(matchesChunk, pageIdx, totalPages, sess) {
     const fCenterY = fy + footerH * 0.56;
     const fLineY = fy + footerH * 0.78;
     ctx.fillStyle = "#0f172a";
-    ctx.font = `700 21px ${family}`;
+    ctx.font = `700 ${px(21)}px ${family}`;
     ctx.textBaseline = "middle";
     ctx.fillText("審判：", ix + 2.2 * MM, fCenterY);
     ctx.strokeStyle = "#475569";
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = lw(1.5);
     ctx.beginPath();
     ctx.moveTo(ix + 11.5 * MM, fLineY);
     ctx.lineTo(ix + 39.5 * MM, fLineY);
@@ -9728,16 +9801,16 @@ function exportScoreSheetPdf() {
   for (let p = 0; p < totalPages; p++) {
     const chunk = allMatches.slice(p * PER_PAGE, (p + 1) * PER_PAGE);
     const canvas = renderScoreSheetPageCanvas(chunk, p, totalPages, sess);
-    pageDataUrls.push(canvas.toDataURL("image/png"));
+    pageDataUrls.push(canvas.toDataURL("image/jpeg", 0.85));
   }
 
   const JsPdfCtor = (window.jspdf && window.jspdf.jsPDF) ? window.jspdf.jsPDF : (typeof window.jsPDF === "function" ? window.jsPDF : null);
   const dateStr = sess?.date || todayStr();
   if (JsPdfCtor) {
-    const pdf = new JsPdfCtor({ orientation: "portrait", unit: "mm", format: "a4" });
+    const pdf = new JsPdfCtor({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
     pageDataUrls.forEach((imgData, idx) => {
       if (idx > 0) pdf.addPage();
-      pdf.addImage(imgData, "PNG", 0, 0, 210, 297);
+      pdf.addImage(imgData, "JPEG", 0, 0, 210, 297, undefined, "FAST");
     });
     pdf.save(`matchflow_scoresheet_${dateStr}.pdf`);
     showToast(`📄 印刷用スコアシートPDFを作成しました（全${allMatches.length}試合・${totalPages}ページ）`);
@@ -11773,14 +11846,15 @@ function generatePlayerSchedulesPngImages() {
   };
 
   if (isTeam) {
-    const redList = players.filter(p => redSet.has(p));
-    const whiteList = players.filter(p => !redSet.has(p));
+    const redList = sortNamesJa(players.filter(p => redSet.has(p)));
+    const whiteList = sortNamesJa(players.filter(p => !redSet.has(p)));
     const out = [];
     if (redList.length) out.push(renderGroupPng(redList, `🔴 紅組 選手別スケジュール（${redList.length}名）`, "red", "#ef4444", "#7f1d1d"));
     if (whiteList.length) out.push(renderGroupPng(whiteList, `⚪ 白組 選手別スケジュール（${whiteList.length}名）`, "white", "#94a3b8", "#334155"));
     return out;
   }
-  return [renderGroupPng(players, `選手別スケジュール一覧（全${players.length}名）`, "all", "#0284c7", "#0f172a")];
+  const orderedPlayers = isNum ? players : sortNamesJa(players);
+  return [renderGroupPng(orderedPlayers, `選手別スケジュール一覧（全${orderedPlayers.length}名）`, "all", "#0284c7", "#0f172a")];
 }
 
 function renderPlayerSchedulePngPreview(wrapId, noteId, listId) {
