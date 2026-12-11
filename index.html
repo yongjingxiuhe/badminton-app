@@ -774,6 +774,9 @@
   .court-grid-table th:first-child { z-index: 3; background: #17203a; color: var(--gold); }
   .court-grid-table td:first-child { background: var(--surface); font-weight: 800; }
   .cg-cell-play { background: rgba(56, 189, 248, 0.1); color: var(--text); font-weight: 700; }
+  .cg-cell-play.cg-clickable { cursor: pointer; transition: background 0.15s, transform 0.1s; }
+  .cg-cell-play.cg-clickable:hover { background: rgba(56, 189, 248, 0.28); color: #e0f2fe; }
+  .cg-cell-play.cg-clickable:active { background: rgba(56, 189, 248, 0.44); transform: scale(0.95); }
   .cg-cell-rest { background: rgba(148, 163, 184, 0.12); color: var(--text-muted); font-weight: 700; }
   .cg-cell-consec {
     background: rgba(239, 68, 68, 0.34) !important; color: #fecaca !important;
@@ -1558,6 +1561,21 @@
             <button class="seg-btn" data-genderrule="same_gender">同性優先</button>
           </div>
           <p class="note" id="genderRuleDesc" style="margin-bottom:0;">性別による制限なしで組み合わせます。</p>
+        </div>
+      </details>
+
+      <!-- Avoid Duplicate Pairs Mode -->
+      <details class="acc-card" open>
+        <summary>
+          <span>🚫 同ペア回避（原則NG）</span>
+          <span class="acc-summary-right"><span class="acc-summary-badge" id="sumBadgeAvoidDupPair">OFF</span></span>
+        </summary>
+        <div class="acc-body">
+          <label class="toggle-row" style="margin-bottom:6px;">
+            <span><strong>🚫 同ペア回避（原則NG）</strong>を有効にする</span>
+            <input type="checkbox" id="chkAvoidDupPair">
+          </label>
+          <p class="note" style="margin-bottom:0;">固定ペア指定を除き、同じペアの重複を最優先で回避します（人数・ラウンド数により物理的に避けられない場合のみ許容）</p>
         </div>
       </details>
 
@@ -2617,6 +2635,7 @@ let selectedSetupPts = 21;
 let selectedRegenMode = "catchup";
 let teamSortMode = "rate_desc";
 let selectedProgressivePairing = false;
+let selectedAvoidDupPair = false;
 let selectedVerifySearchPlayer = "";
 let selectedScoreSearchPlayer = "";
 let expandedCompletedRounds = new Set();
@@ -2639,6 +2658,7 @@ function ensureFields(state) {
     if (!Array.isArray(cfg.protagonists)) cfg.protagonists = [];
     if (!Array.isArray(cfg.reservedMatches)) cfg.reservedMatches = [];
     if (typeof cfg.progressivePairing !== "boolean") cfg.progressivePairing = false;
+    if (typeof cfg.avoidDupPair !== "boolean") cfg.avoidDupPair = false;
   };
   const migrateLegacyPreds = (sched) => {
     (sched || []).forEach(item => {
@@ -2695,7 +2715,151 @@ function ensureFields(state) {
   if (state.feeConfig && state.feeConfig.shuttleDozenPrice === undefined) {
     state.feeConfig.shuttleDozenPrice = Math.round((Number(state.feeConfig.shuttleUnit) || 12) * 12);
   }
+  if (state.current) {
+    state.current.uiSettings = normalizeUiSettings(state.current.uiSettings, state);
+  }
+  state.history.forEach(h => {
+    if (h && h.uiSettings && typeof h.uiSettings === "object") {
+      h.uiSettings = normalizeUiSettings(h.uiSettings, state);
+    }
+  });
+  state.plannedSessions.forEach(ps => {
+    if (ps && ps.uiSettings && typeof ps.uiSettings === "object") {
+      ps.uiSettings = normalizeUiSettings(ps.uiSettings, state);
+    }
+  });
   return state;
+}
+
+function getDefaultUiSettings(baseState) {
+  const st = baseState || (typeof appState !== "undefined" ? appState : null) || {};
+  const baseFee = (st.feeConfig && typeof st.feeConfig === "object") ? deepClone(st.feeConfig) : deepClone(DEFAULT_FEE_CONFIG);
+  if (baseFee.shuttleDozenPrice === undefined) {
+    baseFee.shuttleDozenPrice = Math.round((Number(baseFee.shuttleUnit) || 12) * 12);
+  }
+  return {
+    pptxSubTitle: "",
+    pptxUserPredLabel: typeof st.pptxUserPredLabel === "string" ? st.pptxUserPredLabel : "幹事予想",
+    pptxPhotoSlots: true,
+    pptxMidSummary: true,
+    pptxSpecialAwards: true,
+    pptxShowPred: true,
+    pptxStepByStep: true,
+    showChallenge: st.showChallenge !== undefined ? !!st.showChallenge : true,
+    reportLayoutMode: st.reportLayoutMode === "multi" ? "multi" : "single",
+    reportIncludeAi: st.reportIncludeAi !== undefined ? !!st.reportIncludeAi : true,
+    reportIncludeBadges: st.reportIncludeBadges !== undefined ? !!st.reportIncludeBadges : true,
+    reportIncludeMatches: !!st.reportIncludeMatches,
+    feeConfig: baseFee,
+    collapseCompleted: st.collapseCompleted !== undefined ? !!st.collapseCompleted : true,
+    speechRate: (typeof st.speechRate === "number" && !isNaN(st.speechRate)) ? st.speechRate : 1.05,
+    speechVoiceURI: typeof st.speechVoiceURI === "string" ? st.speechVoiceURI : "",
+    reshuffleMode: ["rest_balance", "random", "rating", "court_shuffle"].includes(st.reshuffleMode) ? st.reshuffleMode : "rest_balance"
+  };
+}
+
+function normalizeUiSettings(raw, baseState) {
+  const def = getDefaultUiSettings(baseState);
+  if (!raw || typeof raw !== "object") return def;
+  const fc = (raw.feeConfig && typeof raw.feeConfig === "object")
+    ? { ...deepClone(DEFAULT_FEE_CONFIG), ...deepClone(raw.feeConfig) }
+    : def.feeConfig;
+  if (fc.shuttleDozenPrice === undefined) {
+    fc.shuttleDozenPrice = Math.round((Number(fc.shuttleUnit) || 12) * 12);
+  }
+  return {
+    pptxSubTitle: typeof raw.pptxSubTitle === "string" ? raw.pptxSubTitle : def.pptxSubTitle,
+    pptxUserPredLabel: typeof raw.pptxUserPredLabel === "string" ? raw.pptxUserPredLabel : def.pptxUserPredLabel,
+    pptxPhotoSlots: typeof raw.pptxPhotoSlots === "boolean" ? raw.pptxPhotoSlots : def.pptxPhotoSlots,
+    pptxMidSummary: typeof raw.pptxMidSummary === "boolean" ? raw.pptxMidSummary : def.pptxMidSummary,
+    pptxSpecialAwards: typeof raw.pptxSpecialAwards === "boolean" ? raw.pptxSpecialAwards : def.pptxSpecialAwards,
+    pptxShowPred: typeof raw.pptxShowPred === "boolean" ? raw.pptxShowPred : def.pptxShowPred,
+    pptxStepByStep: typeof raw.pptxStepByStep === "boolean" ? raw.pptxStepByStep : def.pptxStepByStep,
+    showChallenge: typeof raw.showChallenge === "boolean" ? raw.showChallenge : def.showChallenge,
+    reportLayoutMode: raw.reportLayoutMode === "multi" ? "multi" : (raw.reportLayoutMode === "single" ? "single" : def.reportLayoutMode),
+    reportIncludeAi: typeof raw.reportIncludeAi === "boolean" ? raw.reportIncludeAi : def.reportIncludeAi,
+    reportIncludeBadges: typeof raw.reportIncludeBadges === "boolean" ? raw.reportIncludeBadges : def.reportIncludeBadges,
+    reportIncludeMatches: typeof raw.reportIncludeMatches === "boolean" ? raw.reportIncludeMatches : def.reportIncludeMatches,
+    feeConfig: fc,
+    collapseCompleted: typeof raw.collapseCompleted === "boolean" ? raw.collapseCompleted : def.collapseCompleted,
+    speechRate: (typeof raw.speechRate === "number" && !isNaN(raw.speechRate)) ? raw.speechRate : def.speechRate,
+    speechVoiceURI: typeof raw.speechVoiceURI === "string" ? raw.speechVoiceURI : def.speechVoiceURI,
+    reshuffleMode: ["rest_balance", "random", "rating", "court_shuffle"].includes(raw.reshuffleMode) ? raw.reshuffleMode : def.reshuffleMode
+  };
+}
+
+function syncAllUiSettingsToCurrent({ save = true } = {}) {
+  if (typeof appState === "undefined" || !appState.current) return;
+  const curUi = normalizeUiSettings(appState.current.uiSettings, appState);
+  const subEl = document.getElementById("pptxSubTitle");
+  const predLblEl = document.getElementById("pptxUserPredLabel");
+  const photoEl = document.getElementById("chkPptxPhotoSlots");
+  const midEl = document.getElementById("chkPptxMidSummary");
+  const awardEl = document.getElementById("chkPptxSpecialAwards");
+  const showPredEl = document.getElementById("chkPptxShowPred");
+  const stepEl = document.getElementById("chkPptxStepByStep");
+
+  if (subEl) curUi.pptxSubTitle = subEl.value;
+  if (predLblEl) {
+    curUi.pptxUserPredLabel = predLblEl.value;
+    appState.pptxUserPredLabel = predLblEl.value;
+  }
+  if (photoEl) curUi.pptxPhotoSlots = !!photoEl.checked;
+  if (midEl) curUi.pptxMidSummary = !!midEl.checked;
+  if (awardEl) curUi.pptxSpecialAwards = !!awardEl.checked;
+  if (showPredEl) curUi.pptxShowPred = !!showPredEl.checked;
+  if (stepEl) curUi.pptxStepByStep = !!stepEl.checked;
+
+  curUi.showChallenge = !!appState.showChallenge;
+  curUi.reportLayoutMode = appState.reportLayoutMode === "multi" ? "multi" : "single";
+  curUi.reportIncludeAi = !!appState.reportIncludeAi;
+  curUi.reportIncludeBadges = !!appState.reportIncludeBadges;
+  curUi.reportIncludeMatches = !!appState.reportIncludeMatches;
+  curUi.feeConfig = deepClone(appState.feeConfig || DEFAULT_FEE_CONFIG);
+  curUi.collapseCompleted = !!appState.collapseCompleted;
+  curUi.speechRate = (typeof appState.speechRate === "number" && !isNaN(appState.speechRate)) ? appState.speechRate : 1.05;
+  curUi.speechVoiceURI = typeof appState.speechVoiceURI === "string" ? appState.speechVoiceURI : "";
+  curUi.reshuffleMode = ["rest_balance", "random", "rating", "court_shuffle"].includes(appState.reshuffleMode) ? appState.reshuffleMode : "rest_balance";
+
+  appState.current.uiSettings = curUi;
+  if (save) saveState();
+}
+
+function applyCurrentUiSettingsToApp() {
+  if (typeof appState === "undefined" || !appState.current) return;
+  const ui = normalizeUiSettings(appState.current.uiSettings, appState);
+  appState.current.uiSettings = ui;
+  appState.pptxUserPredLabel = ui.pptxUserPredLabel;
+  appState.showChallenge = ui.showChallenge;
+  appState.reportLayoutMode = ui.reportLayoutMode;
+  appState.reportIncludeAi = ui.reportIncludeAi;
+  appState.reportIncludeBadges = ui.reportIncludeBadges;
+  appState.reportIncludeMatches = ui.reportIncludeMatches;
+  appState.feeConfig = deepClone(ui.feeConfig);
+  appState.collapseCompleted = ui.collapseCompleted;
+  appState.speechRate = ui.speechRate;
+  appState.speechVoiceURI = ui.speechVoiceURI;
+  appState.reshuffleMode = ui.reshuffleMode;
+  renderPptxSettingsUI();
+}
+
+function renderPptxSettingsUI() {
+  if (typeof appState === "undefined" || !appState.current) return;
+  const ui = normalizeUiSettings(appState.current.uiSettings, appState);
+  const subEl = document.getElementById("pptxSubTitle");
+  const predLblEl = document.getElementById("pptxUserPredLabel");
+  const photoEl = document.getElementById("chkPptxPhotoSlots");
+  const midEl = document.getElementById("chkPptxMidSummary");
+  const awardEl = document.getElementById("chkPptxSpecialAwards");
+  const showPredEl = document.getElementById("chkPptxShowPred");
+  const stepEl = document.getElementById("chkPptxStepByStep");
+  if (subEl) subEl.value = ui.pptxSubTitle;
+  if (predLblEl) predLblEl.value = ui.pptxUserPredLabel;
+  if (photoEl) photoEl.checked = !!ui.pptxPhotoSlots;
+  if (midEl) midEl.checked = !!ui.pptxMidSummary;
+  if (awardEl) awardEl.checked = !!ui.pptxSpecialAwards;
+  if (showPredEl) showPredEl.checked = !!ui.pptxShowPred;
+  if (stepEl) stepEl.checked = !!ui.pptxStepByStep;
 }
 
 function loadState() {
@@ -3238,6 +3402,7 @@ function cleanupUnplayedRounds() {
   sess.config.rounds = newSchedule.length;
   saveState();
   renderAll();
+  invalidateGeneratedImagePreviews();
   showToast(`未消化の ${unplayed.length}ラウンドを消去しました`);
 }
 
@@ -3537,9 +3702,10 @@ function generateOptimizedSchedule(players, courts, numRounds, options) {
   const {
     fixedPairsInput = [], relationsInput = [], protagonists = [], reservedMatches = [],
     mode = "random", teamSubMode = "random", genderRule = "none", optPreset = "balanced", memberGenders = {},
-    teams = { red: [], white: [] }, currentRatingsMap = {}, progressivePairing = false
+    teams = { red: [], white: [] }, currentRatingsMap = {}, progressivePairing = false, avoidDupPair = false
   } = options || {};
   const useProgressive = !!progressivePairing && mode !== "number";
+  const useAvoidDupPair = !!avoidDupPair;
 
   const w = getPresetWeights(optPreset);
   const numCourts = courts.length, isTeam = (mode === "team");
@@ -3574,6 +3740,8 @@ function generateOptimizedSchedule(players, courts, numRounds, options) {
   const allFixed = !isTeam ? parseFixed(new Set(players)) : null;
   const alwaysKeySet = new Set(isTeam ? [...redFixed.always.map(f => f.key), ...whiteFixed.always.map(f => f.key)] : allFixed.always.map(f => f.key));
   const allLimited = isTeam ? [...redFixed.limited, ...whiteFixed.limited] : allFixed.limited;
+  const limitedAllowedMap = {};
+  allLimited.forEach(f => { limitedAllowedMap[f.key] = Math.max(limitedAllowedMap[f.key] || 1, f.count); });
 
   const TRIALS = players.length > 20 ? 24 : 40;
   const INNER_TRIES = isRating ? (players.length > 20 ? 32 : 52) : (players.length > 20 ? 22 : 34);
@@ -3607,6 +3775,16 @@ function generateOptimizedSchedule(players, courts, numRounds, options) {
     return 0;
   };
 
+  const evalAvoidDupMatchCost = (pa, pb, pairCnt) => {
+    if (!useAvoidDupPair) return 0;
+    const k1 = pairKey(pa[0], pa[1]), k2 = pairKey(pb[0], pb[1]);
+    const c1 = pairCnt[k1] || 0, c2 = pairCnt[k2] || 0;
+    let pen = 0;
+    if (c1 > 0 && !alwaysKeySet.has(k1)) pen += 35000 + c1 * c1 * 12000;
+    if (c2 > 0 && !alwaysKeySet.has(k2)) pen += 35000 + c2 * c2 * 12000;
+    return pen;
+  };
+
   const makePairsFromList = (freeList, forcedPairs, pairCnt, prev1Pairs, prev2Pairs, it, progress = 0.5) => {
     const pairs = [...forcedPairs], used = new Set();
     const order = ((isRating || useProgressive) && it % 3 === 0) ? [...freeList].sort((a, b) => getR(b) - getR(a)) : shuffle(freeList);
@@ -3616,7 +3794,9 @@ function generateOptimizedSchedule(players, courts, numRounds, options) {
       for (let j = i + 1; j < order.length; j++) {
         const v = order[j]; if (used.has(v)) continue;
         const pk = pairKey(u, v), cnt = pairCnt[pk] || 0;
+        const avoidDupPen = (useAvoidDupPair && !alwaysKeySet.has(pk) && cnt > 0) ? (35000 + cnt * cnt * 12000) : 0;
         const c = (cnt * cnt * (isRating ? 65 : 100) + (prev1Pairs.has(pk) ? 180 : 0) + (prev2Pairs.has(pk) ? 85 : 0)) * w.dupMult +
+                  avoidDupPen +
                   (ngSet.has(pk) ? 15000 * w.ruleMult : 0) + (wishSet.has(pk) ? -250 * w.ruleMult : 0) +
                   evalGenderPairCost(u, v, memberGenders, mode === "number" ? "none" : genderRule, w.ruleMult) +
                   evalProgressivePairCost(u, v, progress) +
@@ -3687,6 +3867,7 @@ function generateOptimizedSchedule(players, courts, numRounds, options) {
                 const rDiff = Math.abs(sumA - sumB);
                 const progMatchCost = useProgressive ? (rDiff * rDiff * 1200 + rDiff * 260) * (0.15 + 1.45 * progress * progress) * w.rateMult : 0;
                 const c = (isRating ? (rDiff * rDiff * 1400 + rDiff * 300) * w.rateMult : 0) + progMatchCost +
+                          evalAvoidDupMatchCost(pa, pb, pairCnt) +
                           evalProgressivePairCost(pa[0], pa[1], progress) + evalProgressivePairCost(pb[0], pb[1], progress) +
                           evalCourtRelationCost(pa, pb, ngSet, wishSet, isRating, w.ruleMult) +
                           evalGenderMatchupCost(pa, pb, memberGenders, mode === "number" ? "none" : genderRule, w.ruleMult) +
@@ -3721,6 +3902,7 @@ function generateOptimizedSchedule(players, courts, numRounds, options) {
                 const rDiff = Math.abs(sumA - sumB);
                 const progMatchCost = useProgressive ? (rDiff * rDiff * 1200 + rDiff * 260) * (0.15 + 1.45 * progress * progress) * w.rateMult : 0;
                 const c = (isRating ? (rDiff * rDiff * 1400 + rDiff * 300) * w.rateMult : 0) + progMatchCost +
+                          evalAvoidDupMatchCost(pa, pb, pairCnt) +
                           evalProgressivePairCost(pa[0], pa[1], progress) + evalProgressivePairCost(pb[0], pb[1], progress) +
                           evalCourtRelationCost(pa, pb, ngSet, wishSet, isRating, w.ruleMult) +
                           evalGenderMatchupCost(pa, pb, memberGenders, mode === "number" ? "none" : genderRule, w.ruleMult) +
@@ -3776,11 +3958,17 @@ function generateOptimizedSchedule(players, courts, numRounds, options) {
     const playSpread = isTeam
       ? ((Math.max(...teams.red.map(p => playCnt[p])) - Math.min(...teams.red.map(p => playCnt[p]))) + (Math.max(...teams.white.map(p => playCnt[p])) - Math.min(...teams.white.map(p => playCnt[p]))))
       : (Math.max(...Object.values(playCnt)) - Math.min(...Object.values(playCnt)));
-    let dupPairsExcess = 0; Object.entries(pairCnt).forEach(([k, v]) => { if (!alwaysKeySet.has(k) && v > 1) dupPairsExcess += (v - 1) * (v - 1); });
+    let dupPairsExcess = 0;
+    Object.entries(pairCnt).forEach(([k, v]) => {
+      const allowed = limitedAllowedMap[k] || 1;
+      if (!alwaysKeySet.has(k) && v > allowed) dupPairsExcess += (v - allowed) * (v - allowed);
+    });
     let dupMatchups = 0; Object.values(matchupCnt).forEach(v => { if (v > 1) dupMatchups += (v - 1); });
     let fixedMiss = 0; allLimited.forEach(f => { if (fixedDone[f.key] < f.count) fixedMiss += (f.count - fixedDone[f.key]); });
     const oppVals = Object.values(oppCnt), oppSpread = oppVals.length ? (Math.max(...oppVals) - Math.min(...oppVals)) : 0;
-    const globalScore = playSpread * 100000 + consecRestTotal * 80000 + fixedMiss * 60000 + ngViolations * 30000 * w.ruleMult + genderCostTotal +
+    const globalScore = playSpread * 100000 + consecRestTotal * 80000 + fixedMiss * 60000 +
+      (useAvoidDupPair ? dupPairsExcess * 55000 : 0) +
+      ngViolations * 30000 * w.ruleMult + genderCostTotal +
       (isRating ? (totalRatingDiffSq * 1800 + maxRatingDiff * 2500) * w.rateMult : 0) +
       (useProgressive ? (progPairScoreTotal * 1.1 + progMatchDiffTotal * 1100 * w.rateMult) : 0) -
       wishHits * (isRating ? 900 : 500) * w.ruleMult +
@@ -3801,6 +3989,12 @@ function buildNextRoundFromHistory(historyRounds, players, targetCourts, cfg, ra
   const { ngSet, wishSet } = parseRelations(cfg.relations || [], players, cfg.mode);
   const gRule = cfg.mode === "number" ? "none" : (cfg.genderRule || "none");
   const mGenders = appState.memberGenders || {};
+  const useAvoidDupPair = !!cfg.avoidDupPair;
+  const alwaysKeySet = new Set(
+    (cfg.mode === "number" ? [] : (cfg.fixedPairs || []))
+      .filter(fp => fp.p1 && fp.p2 && fp.p1 !== fp.p2 && (parseInt(fp.count, 10) || 0) === 0)
+      .map(fp => pairKey(fp.p1, fp.p2))
+  );
 
   const playCnt = Object.fromEntries(players.map(p => [p, 0]));
   const restCnt = Object.fromEntries(players.map(p => [p, 0]));
@@ -3853,8 +4047,10 @@ function buildNextRoundFromHistory(historyRounds, players, targetCourts, cfg, ra
       let bestV = null, bestC = Infinity;
       for (let j = i + 1; j < order.length; j++) {
         const v = order[j]; if (used.has(v)) continue;
-        const pk = pairKey(u, v);
-        const c = ((pairCnt[pk] || 0) ** 2 * 90 + (prev1Pairs.has(pk) ? 180 : 0)) * w.dupMult +
+        const pk = pairKey(u, v), cnt = pairCnt[pk] || 0;
+        const avoidDupPen = (useAvoidDupPair && !alwaysKeySet.has(pk) && cnt > 0) ? (35000 + cnt * cnt * 12000) : 0;
+        const c = (cnt ** 2 * 90 + (prev1Pairs.has(pk) ? 180 : 0)) * w.dupMult +
+                  avoidDupPen +
                   (ngSet.has(pk) ? 15000 * w.ruleMult : 0) + (wishSet.has(pk) ? -250 * w.ruleMult : 0) +
                   evalGenderPairCost(u, v, mGenders, gRule, w.ruleMult) + Math.random() * 10;
         if (c < bestC) { bestC = c; bestV = v; }
@@ -3864,6 +4060,15 @@ function buildNextRoundFromHistory(historyRounds, players, targetCourts, cfg, ra
     return pairs;
   };
 
+  const evalAvoidDupPairCost = (pa, pb) => {
+    if (!useAvoidDupPair) return 0;
+    const k1 = pairKey(pa[0], pa[1]), k2 = pairKey(pb[0], pb[1]);
+    const c1 = pairCnt[k1] || 0, c2 = pairCnt[k2] || 0;
+    let pen = 0;
+    if (c1 > 0 && !alwaysKeySet.has(k1)) pen += 35000 + c1 * c1 * 12000;
+    if (c2 > 0 && !alwaysKeySet.has(k2)) pen += 35000 + c2 * c2 * 12000;
+    return pen;
+  };
   let bestMatches = null, bestCost = Infinity, roundRest = [];
   if (isTeam) {
     const rPool = (cfg.teams?.red || []).filter(p => players.includes(p));
@@ -3880,6 +4085,7 @@ function buildNextRoundFromHistory(historyRounds, players, targetCourts, cfg, ra
           if (usedW.has(j)) continue;
           const pb = wP[j], sumB = getR(pb[0]) + getR(pb[1]), mk = matchupKey(pa, pb), fk = fourSetKey(pa, pb);
           const c = (isRating ? Math.abs(sumA - sumB) ** 2 * 1400 * w.rateMult : 0) +
+                    evalAvoidDupPairCost(pa, pb) +
                     evalCourtRelationCost(pa, pb, ngSet, wishSet, isRating, w.ruleMult) +
                     evalGenderMatchupCost(pa, pb, mGenders, gRule, w.ruleMult) +
                     ((prev1FourSets.has(fk) ? 650 : 0) + (matchupCnt[mk] || 0) * 450) * w.dupMult + Math.random() * 2;
@@ -3903,6 +4109,7 @@ function buildNextRoundFromHistory(historyRounds, players, targetCourts, cfg, ra
           if (usedIdx.has(j)) continue;
           const pb = pairs[j], sumB = getR(pb[0]) + getR(pb[1]), mk = matchupKey(pa, pb), fk = fourSetKey(pa, pb);
           const c = (isRating ? Math.abs(sumA - sumB) ** 2 * 1400 * w.rateMult : 0) +
+                    evalAvoidDupPairCost(pa, pb) +
                     evalCourtRelationCost(pa, pb, ngSet, wishSet, isRating, w.ruleMult) +
                     evalGenderMatchupCost(pa, pb, mGenders, gRule, w.ruleMult) +
                     ((prev1FourSets.has(fk) ? 650 : 0) + (matchupCnt[mk] || 0) * 450) * w.dupMult + Math.random() * 2;
@@ -3990,6 +4197,7 @@ function regenerateRemainingRounds(startR, newActivePlayers, newCourtsInput, bal
   sess.schedule = working;
   saveState();
   renderAll();
+  invalidateGeneratedImagePreviews();
   const modeTxt = balanceMode === "catchup" ? "出場差補正" : "フラット均等";
   showToast(`第${startR}R以降を ${newActivePlayers.length}名・${courts.length}面（${modeTxt}）で再生成しました！`);
   return true;
@@ -4021,6 +4229,7 @@ function renderAll() {
   document.getElementById("chkReportIncludeAi").checked = !!appState.reportIncludeAi;
   document.getElementById("chkReportIncludeBadges").checked = !!appState.reportIncludeBadges;
   updateReportLayoutUI();
+  renderPptxSettingsUI();
   renderGeminiApiConfigUI();
   document.getElementById("chkCollapseCompleted").checked = !!appState.collapseCompleted;
   renderScoreToolbar();
@@ -4087,7 +4296,7 @@ if (scoreToolbarAccEl) {
 
 document.getElementById("selReshuffleMode").onchange = (e) => {
   appState.reshuffleMode = e.target.value;
-  saveState();
+  syncAllUiSettingsToCurrent({ save: true });
   const label = e.target.options[e.target.selectedIndex]?.textContent || "";
   showToast(`🔄 組替ロジックを「${label}」に変更しました`);
 };
@@ -4112,7 +4321,7 @@ document.querySelectorAll("[data-deucerule]").forEach(btn => {
 document.getElementById("chkCollapseCompleted").onchange = (e) => {
   appState.collapseCompleted = e.target.checked;
   if (!appState.collapseCompleted) expandedCompletedRounds.clear();
-  saveState();
+  syncAllUiSettingsToCurrent({ save: true });
   renderRounds();
 };
 document.getElementById("btnQuickJumpImage").onclick = () => {
@@ -4433,13 +4642,39 @@ function createMatchCard(r, cIdx, m) {
   return card;
 }
 
+function invalidateGeneratedImagePreviews() {
+  const imgWrap = document.getElementById("imgPreviewWrap");
+  if (imgWrap && imgWrap.style.display !== "none" && cur().schedule && cur().schedule.length > 0) {
+    try {
+      const imgEl = document.getElementById("scheduleImgPreview");
+      if (imgEl) imgEl.src = generateScheduleImage();
+    } catch (e) {
+      imgWrap.style.display = "none";
+    }
+  } else if (imgWrap && (!cur().schedule || cur().schedule.length === 0)) {
+    imgWrap.style.display = "none";
+  }
+  const repWrap = document.getElementById("reportImgPreviewWrap");
+  if (repWrap) repWrap.style.display = "none";
+  const psV = document.getElementById("playerSchedPngPreviewWrapVerify");
+  if (psV) psV.style.display = "none";
+  const psE = document.getElementById("playerSchedPngPreviewWrapExport");
+  if (psE) psE.style.display = "none";
+}
+
 function updateUIKeepScroll() {
-  const y = window.scrollY;
+  const wasLocked = (typeof bodyScrollLocked !== "undefined" && bodyScrollLocked);
+  const y = wasLocked ? savedBodyScrollY : window.scrollY;
   refreshRatingsCache();
+  renderScoreToolbar();
   renderJumpBar(); renderRounds(); renderAppendControls(); updateProgress();
-  renderMasterAndAttendees(); renderVerifySummary(); renderStats();
-  renderHistoryTab(); renderExportPreview();
-  window.scrollTo(0, y);
+  renderSetupForm();
+  renderVerifySummary(); renderStats();
+  renderHistoryTab(); renderFeeCalculator(); renderExportPreview();
+  invalidateGeneratedImagePreviews();
+  const boardModal = document.getElementById("courtBoardModal");
+  if (boardModal && boardModal.classList.contains("open")) renderCourtBoard();
+  if (!wasLocked) window.scrollTo(0, y);
 }
 
 function updateProgress() {
@@ -4608,16 +4843,30 @@ function commitEditMatch() {
   const newP2 = [document.getElementById("editSelP2A").value, document.getElementById("editSelP2B").value];
   const newSet = new Set([...newP1, ...newP2]), otherMap = getOtherCourtPlayerMap(roundObj, cIdx);
   const remP1 = oldP1.filter(p => !newSet.has(p)), remP2 = oldP2.filter(p => !newSet.has(p)), remAll = [...remP1, ...remP2];
+  const touchedCourts = new Set([cIdx]);
   const doSwap = (inc, pool) => inc.forEach(p => {
     const info = otherMap[p]; if (!info) return;
     const rep = isTeam ? pool.shift() : remAll.shift();
-    if (rep) roundObj.matches[info.cIdx][info.side][info.slot] = rep;
+    if (rep) {
+      roundObj.matches[info.cIdx][info.side][info.slot] = rep;
+      touchedCourts.add(info.cIdx);
+    }
   });
   doSwap(newP1, remP1); doSwap(newP2, remP2);
   m.p1 = newP1; m.p2 = newP2;
   const activeSet = new Set();
   roundObj.matches.forEach(mt => { mt.p1.forEach(p => activeSet.add(p)); mt.p2.forEach(p => activeSet.add(p)); });
   roundObj.rest = cur().config.players.filter(p => !activeSet.has(p));
+  if (!isCurNumberMode()) {
+    refreshRatingsCache();
+    touchedCourts.forEach(tcIdx => {
+      const mt = roundObj.matches[tcIdx];
+      if (!mt) return;
+      mt.aiPred = computeAiPrediction(mt, cachedRatings.ratings);
+      mt.userPred = mt.aiPred;
+      mt.pred = mt.userPred;
+    });
+  }
   closeEditMatchModal(); saveState(); updateUIKeepScroll();
   showToast(`第${r}ラウンド・${m.court} のメンバーを変更しました`);
 }
@@ -4764,6 +5013,9 @@ function renderSetupForm() {
   selectedProgressivePairing = !!cur().config.progressivePairing;
   const chkProg = document.getElementById("chkProgressivePairing");
   if (chkProg) chkProg.checked = selectedProgressivePairing;
+  selectedAvoidDupPair = !!cur().config.avoidDupPair;
+  const chkAvoid = document.getElementById("chkAvoidDupPair");
+  if (chkAvoid) chkAvoid.checked = selectedAvoidDupPair;
 
   updateSetupPtsUI(); updateSetupDeuceUI(); updateOptPresetUI(); updateTeamSubUI(); updateGenderRuleUI(); updateGenModeUI();
   renderMasterAndAttendees(); renderAllOptionLists(); updateNumberCountHint(); updateSetupSummaryBadges();
@@ -4811,6 +5063,9 @@ function syncSetupFormToCurrentConfig({ save = true } = {}) {
   const chkProg = document.getElementById("chkProgressivePairing");
   if (chkProg) selectedProgressivePairing = !!chkProg.checked;
   cfg.progressivePairing = cfg.mode === "number" ? false : !!selectedProgressivePairing;
+  const chkAvoid = document.getElementById("chkAvoidDupPair");
+  if (chkAvoid) selectedAvoidDupPair = !!chkAvoid.checked;
+  cfg.avoidDupPair = !!selectedAvoidDupPair;
   cfg.genderRule = cfg.mode === "number" ? "none" : (selectedGenderRule || "none");
 
   if (cfg.mode !== "number") {
@@ -5842,6 +6097,7 @@ function syncCalendarViewToDate(dateStr) {
 function saveCurrentToHistoryInternal() {
   if (isCurNumberMode()) return false;
   syncSetupFormToCurrentConfig({ save: false });
+  syncAllUiSettingsToCurrent({ save: false });
   const snap = deepClone(cur()); snap.savedAt = new Date().toISOString();
   const idx = appState.history.findIndex(h => h.id === snap.id);
   if (idx >= 0) appState.history[idx] = snap; else appState.history.unshift(snap);
@@ -5858,6 +6114,7 @@ function saveCurrentToHistoryInternal() {
 function saveCurrentToPlannedInternal() {
   if (isCurNumberMode()) return false;
   syncSetupFormToCurrentConfig({ save: false });
+  syncAllUiSettingsToCurrent({ save: false });
   if (!Array.isArray(appState.plannedSessions)) appState.plannedSessions = [];
   const snap = deepClone(cur()); snap.savedAt = new Date().toISOString();
   const idx = appState.plannedSessions.findIndex(p => p.id === snap.id);
@@ -5870,13 +6127,24 @@ function saveCurrentToPlannedInternal() {
 
 function isSessionModifiedComparedTo(a, b) {
   if (!a || !b) return true;
-  const norm = (s) => JSON.stringify({ date: s.date, config: s.config, schedule: s.schedule, scores: s.scores, geminiAnalysis: s.geminiAnalysis });
+  const includeUi = !!(b.uiSettings && typeof b.uiSettings === "object");
+  const norm = (s) => JSON.stringify({
+    date: s.date,
+    config: s.config,
+    schedule: s.schedule,
+    scores: s.scores,
+    geminiAnalysis: s.geminiAnalysis,
+    uiSettings: includeUi ? normalizeUiSettings(s.uiSettings, appState) : undefined
+  });
   return norm(a) !== norm(b);
 }
 
 function confirmUnsavedBeforeSwitch(isForNewGenerate = false) {
   if (isCurNumberMode()) return true;
-  if (!isForNewGenerate) syncSetupFormToCurrentConfig({ save: false });
+  if (!isForNewGenerate) {
+    syncSetupFormToCurrentConfig({ save: false });
+    syncAllUiSettingsToCurrent({ save: false });
+  }
   const c = cur();
   const inHist = appState.history.find(h => h.id === c.id);
   const inPlan = (appState.plannedSessions || []).find(p => p.id === c.id);
@@ -5966,7 +6234,15 @@ function syncAttendeesAndTeamsFromSession(sess) {
 
 function openSessionIntoCurrent(sess, toastMsg) {
   if (!confirmUnsavedBeforeSwitch(false)) return;
+  const hasSavedUi = !!(sess && sess.uiSettings && typeof sess.uiSettings === "object");
   appState.current = ensureFields({ current: deepClone(sess), history: [], plannedSessions: [] }).current;
+  if (hasSavedUi) {
+    appState.current.uiSettings = normalizeUiSettings(sess.uiSettings, appState);
+    applyCurrentUiSettingsToApp();
+  } else {
+    appState.current.uiSettings = normalizeUiSettings(null, appState);
+    renderPptxSettingsUI();
+  }
   syncAttendeesAndTeamsFromSession(appState.current);
   if (appState.current.date) {
     calSelectedDate = appState.current.date;
@@ -6099,6 +6375,7 @@ function executeGenerateSchedule(saveAsPlanned = false) {
       genderRule: selectedGenMode === "number" ? "none" : selectedGenderRule,
       optPreset: selectedOptPreset,
       progressivePairing: selectedGenMode === "number" ? false : selectedProgressivePairing,
+      avoidDupPair: !!selectedAvoidDupPair,
       memberGenders: appState.memberGenders || {},
       teams: deepClone(appState.draftTeams), currentRatingsMap: cachedRatings.ratings
     });
@@ -6120,12 +6397,14 @@ function executeGenerateSchedule(saveAsPlanned = false) {
         deuceRule: selectedDeuceRule,
         teams: selectedGenMode === "team" ? deepClone(appState.draftTeams) : { red: [], white: [] },
         matchPoints: selectedSetupPts,
-        progressivePairing: (selectedGenMode === "number" || isManualGen) ? false : selectedProgressivePairing
+        progressivePairing: (selectedGenMode === "number" || isManualGen) ? false : selectedProgressivePairing,
+        avoidDupPair: isManualGen ? false : !!selectedAvoidDupPair
       },
       schedule: newSchedule, scores: {}, geminiAnalysis: null
     };
     appState.feeConfig.normalCnt = players.length;
     appState.feeConfig.discountCnt = 0;
+    syncAllUiSettingsToCurrent({ save: false });
 
     if (saveAsPlanned) {
       saveCurrentToPlannedInternal();
@@ -6178,6 +6457,7 @@ document.getElementById("btnRerollSchedule").onclick = () => {
       genderRule: cfg.mode === "number" ? "none" : (cfg.genderRule || "none"),
       optPreset: cfg.optPreset || "balanced",
       progressivePairing: cfg.mode === "number" ? false : !!cfg.progressivePairing,
+      avoidDupPair: !!cfg.avoidDupPair,
       memberGenders: appState.memberGenders || {},
       teams: deepClone(cfg.teams || { red: [], white: [] }),
       currentRatingsMap: cachedRatings.ratings
@@ -6187,6 +6467,7 @@ document.getElementById("btnRerollSchedule").onclick = () => {
     sess.schedule = newSchedule;
     saveState();
     renderAll();
+    invalidateGeneratedImagePreviews();
     showToast("🎲 同じ条件で別パターンを再抽選しました！");
   } catch (err) { alert(err.message); }
 };
@@ -6224,7 +6505,7 @@ function updateFeeCalculation() {
     discountOff: Math.max(0, Number(document.getElementById("feeDiscountOff").value) || 0)
   };
   appState.feeConfig = fc;
-  saveState();
+  syncAllUiSettingsToCurrent({ save: true });
 
   const isCentMode = Math.abs(fc.roundUnit - 0.01) < 1e-9;
   const round2 = (v) => Math.round(v * 100) / 100;
@@ -6460,6 +6741,25 @@ function renderVerifySummary() {
   }
   if (!isNum && cfg.progressivePairing) {
     chips.push(`<span class="cr-chip ok">🔥 盛り上げ進行：ON</span>`);
+  }
+  if (cfg.avoidDupPair) {
+    const fixedAlwaysKeys = new Set();
+    const fixedLimitedMax = {};
+    if (!isNum) {
+      (cfg.fixedPairs || []).forEach(fp => {
+        if (!fp.p1 || !fp.p2 || fp.p1 === fp.p2) return;
+        const k = pairKey(fp.p1, fp.p2);
+        const cnt = parseInt(fp.count, 10) || 0;
+        if (cnt === 0) fixedAlwaysKeys.add(k);
+        else fixedLimitedMax[k] = Math.max(fixedLimitedMax[k] || 1, cnt);
+      });
+    }
+    let avoidDupCount = 0;
+    Object.entries(pairCnt).forEach(([k, v]) => {
+      const allowed = fixedLimitedMax[k] || 1;
+      if (!fixedAlwaysKeys.has(k) && v > allowed) avoidDupCount++;
+    });
+    chips.push(`<span class="cr-chip ${avoidDupCount === 0 ? 'ok' : 'warn'}">🚫 同ペア回避：ON（重複 ${avoidDupCount}組）</span>`);
   }
   if (chips.length > 0) {
     crBox.style.display = "block";
@@ -8383,13 +8683,13 @@ function updateReportLayoutUI() {
 document.querySelectorAll("[data-reportlayout]").forEach(btn => {
   btn.onclick = () => {
     appState.reportLayoutMode = btn.dataset.reportlayout;
-    saveState();
+    syncAllUiSettingsToCurrent({ save: true });
     updateReportLayoutUI();
   };
 });
-document.getElementById("chkReportIncludeMatches").onchange = (e) => { appState.reportIncludeMatches = e.target.checked; saveState(); };
-document.getElementById("chkReportIncludeAi").onchange = (e) => { appState.reportIncludeAi = e.target.checked; saveState(); };
-document.getElementById("chkReportIncludeBadges").onchange = (e) => { appState.reportIncludeBadges = e.target.checked; saveState(); };
+document.getElementById("chkReportIncludeMatches").onchange = (e) => { appState.reportIncludeMatches = e.target.checked; syncAllUiSettingsToCurrent({ save: true }); };
+document.getElementById("chkReportIncludeAi").onchange = (e) => { appState.reportIncludeAi = e.target.checked; syncAllUiSettingsToCurrent({ save: true }); };
+document.getElementById("chkReportIncludeBadges").onchange = (e) => { appState.reportIncludeBadges = e.target.checked; syncAllUiSettingsToCurrent({ save: true }); };
 
 document.getElementById("btnSaveReportImage").onclick = () => {
   try {
@@ -8471,7 +8771,7 @@ document.getElementById("btnSaveReportImage").onclick = () => {
     showToast(`結果レポート画像（全${pages.length}枚）を作成しました！`);
   } catch (e) { alert(e.message); }
 };
-document.getElementById("chkChallengeEffect").onchange = (e) => { appState.showChallenge = e.target.checked; saveState(); renderRounds(); renderExportPreview(); };
+document.getElementById("chkChallengeEffect").onchange = (e) => { appState.showChallenge = e.target.checked; syncAllUiSettingsToCurrent({ save: true }); renderRounds(); renderExportPreview(); };
 document.getElementById("btnSaveImage").onclick = () => {
   if (!cur().schedule || cur().schedule.length === 0) { alert("試合がまだ追加されていません。"); return; }
   const url = generateScheduleImage();
@@ -9453,20 +9753,20 @@ async function generateBadmintonPptx() {
   showToast("スポーツ中継風PPTXをダウンロードしました！");
 }
 
-const pptxUserPredLabelEl = document.getElementById("pptxUserPredLabel");
-if (pptxUserPredLabelEl) {
-  if (typeof appState !== "undefined" && typeof appState.pptxUserPredLabel === "string") {
-    pptxUserPredLabelEl.value = appState.pptxUserPredLabel;
+const onPptxSettingChange = () => {
+  syncAllUiSettingsToCurrent({ save: true });
+};
+["pptxSubTitle", "pptxUserPredLabel"].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) {
+    el.addEventListener("input", onPptxSettingChange);
+    el.addEventListener("change", onPptxSettingChange);
   }
-  const onPptxPredLabelChange = () => {
-    if (typeof appState !== "undefined") {
-      appState.pptxUserPredLabel = pptxUserPredLabelEl.value;
-      saveState();
-    }
-  };
-  pptxUserPredLabelEl.addEventListener("input", onPptxPredLabelChange);
-  pptxUserPredLabelEl.addEventListener("change", onPptxPredLabelChange);
-}
+});
+["chkPptxPhotoSlots", "chkPptxMidSummary", "chkPptxSpecialAwards", "chkPptxShowPred", "chkPptxStepByStep"].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener("change", onPptxSettingChange);
+});
 document.getElementById("btnExportPptx").onclick = () => {
   generateBadmintonPptx().catch(err => { alert("PPTXの作成中にエラーが発生しました: " + err.message); });
 };
@@ -10059,6 +10359,16 @@ function reshuffleSingleCourt(r, cIdx) {
   const oldMk = matchupKey(m.p1, m.p2);
   const origRestSet = new Set(cleanRest);
   const pinnedList = isNum ? [] : (sess.config.fixedPairs || []).filter(fp => fp.p1 && fp.p2 && fp.p1 !== fp.p2 && (parseInt(fp.count, 10) || 0) === 0);
+  const useAvoidDupPair = !!sess.config.avoidDupPair;
+  const pinnedKeySet = new Set(pinnedList.map(fp => pairKey(fp.p1, fp.p2)));
+  const calcAvoidDupPen = (k1, k2) => {
+    if (!useAvoidDupPair) return 0;
+    const c1 = pairCnt[k1] || 0, c2 = pairCnt[k2] || 0;
+    let pen = 0;
+    if (c1 > 0 && !pinnedKeySet.has(k1)) pen += 35000 + c1 * 10000;
+    if (c2 > 0 && !pinnedKeySet.has(k2)) pen += 35000 + c2 * 10000;
+    return pen;
+  };
 
   // セッション内の出場数・ペア重複・対戦重複を集計（当該試合を除く）
   const playCnt = {};
@@ -10140,7 +10450,8 @@ function reshuffleSingleCourt(r, cIdx) {
     const evalRatingCand = (p1, p2) => {
       const samePen = matchupKey(p1, p2) === oldMk ? 50000 : 0;
       const rDiff = Math.abs((getR(p1[0]) + getR(p1[1])) - (getR(p2[0]) + getR(p2[1])));
-      const dupPen = ((pairCnt[pairKey(p1[0], p1[1])] || 0) + (pairCnt[pairKey(p2[0], p2[1])] || 0)) * 8;
+      const k1 = pairKey(p1[0], p1[1]), k2 = pairKey(p2[0], p2[1]);
+      const dupPen = ((pairCnt[k1] || 0) + (pairCnt[k2] || 0)) * 8 + calcAvoidDupPen(k1, k2);
       const cost = samePen + rDiff * 4000 + dupPen + Math.random() * 5;
       if (cost < bestCost) { bestCost = cost; bestCand = { p1: [...p1], p2: [...p2] }; }
     };
@@ -10194,7 +10505,7 @@ function reshuffleSingleCourt(r, cIdx) {
       const k1 = pairKey(p1[0], p1[1]), k2 = pairKey(p2[0], p2[1]);
       const mk = matchupKey(p1, p2);
       const samePen = mk === oldMk ? 50000 : 0;
-      const dupPen = ((pairCnt[k1] || 0) ** 2 + (pairCnt[k2] || 0) ** 2) * 320 + (matchupCnt[mk] || 0) * 650;
+      const dupPen = ((pairCnt[k1] || 0) ** 2 + (pairCnt[k2] || 0) ** 2) * 320 + (matchupCnt[mk] || 0) * 650 + calcAvoidDupPen(k1, k2);
       const rDiff = Math.abs((getR(p1[0]) + getR(p1[1])) - (getR(p2[0]) + getR(p2[1])));
       const gCost = evalGenderPairCost(p1[0], p1[1], mGenders, gRule, 1.0) +
                     evalGenderPairCost(p2[0], p2[1], mGenders, gRule, 1.0) +
@@ -10439,7 +10750,7 @@ if ("speechSynthesis" in window) {
 
 document.getElementById("selSpeechVoice").onchange = (e) => {
   appState.speechVoiceURI = e.target.value;
-  saveState();
+  syncAllUiSettingsToCurrent({ save: true });
   speakJapanese("テスト音声です。");
 };
 
@@ -10560,7 +10871,7 @@ function speakRound(r) {
 document.querySelectorAll("[data-speechrate]").forEach(btn => {
   btn.onclick = () => {
     appState.speechRate = Number(btn.dataset.speechrate) || 1.05;
-    saveState();
+    syncAllUiSettingsToCurrent({ save: true });
     renderScoreToolbar();
     showToast(`音声速度を「${btn.textContent}」に設定しました`);
   };
@@ -11286,6 +11597,12 @@ function updateSetupSummaryBadges() {
     const map = { none: "指定なし", avoid_m_vs_f: "男vs女回避", mix_priority: "ミックス優先", same_gender: "同性優先" };
     gBadge.textContent = map[selectedGenderRule] || "指定なし";
   }
+
+  const avoidBadge = document.getElementById("sumBadgeAvoidDupPair");
+  if (avoidBadge) {
+    avoidBadge.textContent = selectedAvoidDupPair ? "ON（原則NG）" : "OFF";
+    avoidBadge.className = selectedAvoidDupPair ? "acc-summary-badge teal" : "acc-summary-badge";
+  }
 }
 
 document.getElementById("btnSetupCollapseAll").onclick = () => {
@@ -11296,6 +11613,11 @@ document.getElementById("btnSetupExpandAll").onclick = () => {
 };
 document.getElementById("chkProgressivePairing").onchange = (e) => {
   selectedProgressivePairing = !!e.target.checked;
+  updateSetupSummaryBadges();
+  syncSetupFormToCurrentConfig();
+};
+document.getElementById("chkAvoidDupPair").onchange = (e) => {
+  selectedAvoidDupPair = !!e.target.checked;
   updateSetupSummaryBadges();
   syncSetupFormToCurrentConfig();
 };
@@ -11344,12 +11666,12 @@ function getPlayerScheduleRows(sess, playerName) {
         const id = matchId(item.r, idx);
         const sc = (!isNum && isMatchValidOf(sess, id)) ? getScoreOf(sess, id) : null;
         const scoreText = sc ? (in1 ? `${sc.s1} - ${sc.s2}` : `${sc.s2} - ${sc.s1}`) : "";
-        found = { r: item.r, isRest: false, court: m.court, partner, opps: oppPair, scoreText };
+        found = { r: item.r, cIdx: idx, isRest: false, court: m.court, partner, opps: oppPair, scoreText };
         break;
       }
     }
     if (!found) {
-      return { r: item.r, isRest: true, court: "", partner: "", opps: [], scoreText: "" };
+      return { r: item.r, cIdx: -1, isRest: true, court: "", partner: "", opps: [], scoreText: "" };
     }
     return found;
   });
@@ -11386,7 +11708,7 @@ function renderVerifyCourtGrid(players, isNum, isTeam, redSet) {
     const cells = rows.map(r => {
       if (r.isConsecRest) return `<td class="cg-cell-consec" title="連続休憩">連休</td>`;
       if (r.isRest) return `<td class="cg-cell-rest">休</td>`;
-      return `<td class="cg-cell-play" title="${escapeHtmlMini(r.court)}">${escapeHtmlMini(shortenCourtName(r.court))}</td>`;
+      return `<td class="cg-cell-play cg-clickable" data-cg-r="${r.r}" data-cg-c="${r.cIdx}" title="${escapeHtmlMini(r.court)}（タップで該当試合へ移動）">${escapeHtmlMini(shortenCourtName(r.court))}</td>`;
     }).join("");
     return `<tr><td>${tag}${escapeHtmlMini(disp)}</td><td class="cg-cell-total">${playTotal}戦</td>${cells}</tr>`;
   }).join("");
@@ -11396,6 +11718,13 @@ function renderVerifyCourtGrid(players, isNum, isTeam, redSet) {
       <thead><tr><th>出場者</th><th class="cg-th-total">計</th>${headCols}</tr></thead>
       <tbody>${bodyRows}</tbody>
     </table>`;
+  tableWrap.querySelectorAll(".cg-cell-play.cg-clickable").forEach(td => {
+    td.onclick = () => {
+      const jr = parseInt(td.dataset.cgR, 10);
+      const jc = parseInt(td.dataset.cgC, 10);
+      if (!isNaN(jr) && !isNaN(jc) && jc >= 0) jumpToMatchCard(jr, jc);
+    };
+  });
 }
 
 // --- Player Schedule Search UI (Verify Summary & Score Tab) ---
@@ -12458,9 +12787,16 @@ function commitManualMatch() {
   });
   if (!sess.config.courts.includes(court)) sess.config.courts.push(court);
 
+  const newMatch = { court, p1, p2 };
+  if (!isCurNumberMode()) {
+    refreshRatingsCache();
+    newMatch.aiPred = computeAiPrediction(newMatch, cachedRatings.ratings);
+    newMatch.userPred = newMatch.aiPred;
+    newMatch.pred = newMatch.userPred;
+  }
   let targetRNum;
   if (targetRound) {
-    targetRound.matches.push({ court, p1, p2 });
+    targetRound.matches.push(newMatch);
     const activeSet = new Set();
     targetRound.matches.forEach(mt => { [...mt.p1, ...mt.p2].forEach(p => activeSet.add(p)); });
     targetRound.rest = sess.config.players.filter(p => !activeSet.has(p));
@@ -12470,7 +12806,7 @@ function commitManualMatch() {
     const activeSet = new Set([...p1, ...p2]);
     sess.schedule.push({
       r: targetRNum,
-      matches: [{ court, p1, p2 }],
+      matches: [newMatch],
       rest: sess.config.players.filter(p => !activeSet.has(p))
     });
     sess.config.rounds = sess.schedule.length;
