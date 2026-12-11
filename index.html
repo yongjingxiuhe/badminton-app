@@ -627,6 +627,35 @@
   .vm-p.c1 { color: #fde68a; }
   .vm-p.c2 { color: #fca5a5; }
   .vm-v { font-size: 10px; color: var(--text-muted); }
+  .vm-rate {
+    display: inline-block;
+    font-size: 9.5px;
+    font-weight: 700;
+    color: #c4b5fd;
+    margin-left: 3px;
+  }
+  .vm-th-sub {
+    display: block;
+    font-size: 9.5px;
+    font-weight: 700;
+    color: var(--text-muted);
+    margin-top: 1px;
+  }
+  .verify-matrix-table th.vm-team-boundary-col,
+  .verify-matrix-table td.vm-team-boundary-col {
+    border-right: 3px solid rgba(248, 113, 113, 0.85);
+  }
+  .verify-matrix-table tr.vm-team-boundary-row > td {
+    border-bottom: 3px solid rgba(248, 113, 113, 0.85);
+  }
+  .vm-cell-p2.vm-clickable {
+    cursor: pointer;
+    transition: background 0.15s ease, box-shadow 0.15s ease;
+  }
+  .vm-cell-p2.vm-clickable:hover {
+    background: rgba(239, 68, 68, 0.38);
+    box-shadow: inset 0 0 0 1.5px rgba(252, 165, 165, 0.85);
+  }
 
 
   /* === v13 Enhanced Features CSS === */
@@ -1243,6 +1272,16 @@
     color: #fde68a;
     border: 1px solid rgba(245, 158, 11, 0.65);
   }
+  .dup-badge.pair {
+    background: rgba(249, 115, 22, 0.26);
+    color: #fdba74;
+    border: 1px solid rgba(249, 115, 22, 0.72);
+  }
+  .dup-badge.fixed {
+    background: rgba(167, 139, 250, 0.22);
+    color: #ddd6fe;
+    border: 1px solid rgba(167, 139, 250, 0.6);
+  }
   .dup-jump-btns {
     display: flex;
     flex-wrap: wrap;
@@ -1784,8 +1823,8 @@
         <div class="verify-matrix-legend">
           <span class="vm-leg-chip p0">P:0 未ペア</span>
           <span class="vm-leg-chip p1">P:1 ペア1回</span>
-          <span class="vm-leg-chip p2">P:2+ 重複ペア</span>
-          <span>※ Vは対戦相手としての回数</span>
+          <span class="vm-leg-chip p2">P:2+ 重複ペア（タップで移動）</span>
+          <span>※ Vは対戦回数 / レート降順（紅白戦は紅→白で各レート降順）</span>
         </div>
         <div class="table-wrap" id="verifyPairMatrixTableWrap"></div>
       </div>
@@ -6573,7 +6612,7 @@ function renderVerifySummary() {
   const playCnt = Object.fromEntries(ps.map(p => [p, 0])), restCnt = Object.fromEntries(ps.map(p => [p, 0])), consecCnt = Object.fromEntries(ps.map(p => [p, 0]));
   const curPlayStreak = Object.fromEntries(ps.map(p => [p, 0])), maxPlayStreak = Object.fromEntries(ps.map(p => [p, 0]));
   const matchupCnt = {}, pairCnt = {};
-  const matchupOccurrences = {}, fourSetOccurrences = {};
+  const matchupOccurrences = {}, fourSetOccurrences = {}, pairOccurrences = {};
   let prevRest = new Set(), sumDiff = 0, maxDiff = 0, totalM = 0;
 
   // 制約充足チェック用
@@ -6592,6 +6631,10 @@ function renderVerifySummary() {
       });
       const k1 = pairKey(m.p1[0], m.p1[1]), k2 = pairKey(m.p2[0], m.p2[1]);
       pairCnt[k1] = (pairCnt[k1] || 0) + 1; pairCnt[k2] = (pairCnt[k2] || 0) + 1;
+      if (!pairOccurrences[k1]) pairOccurrences[k1] = [];
+      pairOccurrences[k1].push({ r: item.r, cIdx, court: m.court, pair: [m.p1[0], m.p1[1]] });
+      if (!pairOccurrences[k2]) pairOccurrences[k2] = [];
+      pairOccurrences[k2].push({ r: item.r, cIdx, court: m.court, pair: [m.p2[0], m.p2[1]] });
       const mk = matchupKey(m.p1, m.p2); matchupCnt[mk] = (matchupCnt[mk] || 0) + 1;
       if (!matchupOccurrences[mk]) matchupOccurrences[mk] = [];
       matchupOccurrences[mk].push({ r: item.r, cIdx, court: m.court, p1: [...m.p1], p2: [...m.p2], mk });
@@ -6663,7 +6706,20 @@ function renderVerifySummary() {
     <div class="stat-pill"><div class="lbl">同一対戦カード重複</div><div class="val" style="color:${dupMatchups === 0 ? '#86efac' : '#fca5a5'}">${dupMatchups}組</div></div>
     <div class="stat-pill"><div class="lbl">同一4名重複（ペア違含）</div><div class="val" style="color:${dupFourSets === 0 ? '#86efac' : '#fde68a'}">${dupFourSets}組</div></div>`;
 
-  // 重複カード一覧ボックス描画
+  // 固定ペア判定用マップ（重複ペア一覧・同ペア回避レポート共通）
+  const fixedAlwaysKeys = new Set();
+  const fixedLimitedMax = {};
+  if (!isNum) {
+    (cfg.fixedPairs || []).forEach(fp => {
+      if (!fp.p1 || !fp.p2 || fp.p1 === fp.p2) return;
+      const k = pairKey(fp.p1, fp.p2);
+      const cnt = parseInt(fp.count, 10) || 0;
+      if (cnt === 0) fixedAlwaysKeys.add(k);
+      else fixedLimitedMax[k] = Math.max(fixedLimitedMax[k] || 1, cnt);
+    });
+  }
+
+  // 重複カード・重複ペア一覧ボックス描画
   const dupBox = document.getElementById("verifyDupListBox");
   if (dupBox) {
     const fmtNm = (n) => isNum ? `${n}番` : n;
@@ -6678,10 +6734,29 @@ function renderVerifySummary() {
       const fourNames = [...sample.p1, ...sample.p2].map(fmtNm).join("・");
       dupEntries.push({ type: "four", badge: "同4名", label: fourNames, list });
     });
+    // 重複ペア（通常重複を上位、意図的な固定ペアを下位に区別して追加）
+    const normalDupPairs = [];
+    const fixedDupPairs = [];
+    Object.entries(pairOccurrences).forEach(([pk, list]) => {
+      if (!list || list.length <= 1) return;
+      const sample = list[0];
+      const label = `${fmtNm(sample.pair[0])}・${fmtNm(sample.pair[1])}（${list.length}回）`;
+      const isIntentionalFixed = !isNum && (fixedAlwaysKeys.has(pk) || (fixedLimitedMax[pk] && list.length <= fixedLimitedMax[pk]));
+      if (isIntentionalFixed) {
+        fixedDupPairs.push({ type: "fixed", badge: "固定ペア", label, list });
+      } else {
+        normalDupPairs.push({ type: "pair", badge: "重複ペア", label, list });
+      }
+    });
+    const sortByFreqThenRound = (a, b) => (b.list.length - a.list.length) || ((a.list[0]?.r || 0) - (b.list[0]?.r || 0));
+    normalDupPairs.sort(sortByFreqThenRound);
+    fixedDupPairs.sort(sortByFreqThenRound);
+    dupEntries.push(...normalDupPairs, ...fixedDupPairs);
+
     if (dupEntries.length > 0) {
       dupBox.style.display = "block";
       dupBox.innerHTML = `
-        <div class="dr-title">⚠ 重複カード一覧（タップで該当Rへ移動）</div>
+        <div class="dr-title">⚠ 重複カード・重複ペア一覧（タップで該当Rへ移動）</div>
         <div class="dup-item-list">
           ${dupEntries.map(en => {
             const locText = en.list.map(x => `R${x.r}(${escapeHtmlMini(x.court)})`).join(" / ");
@@ -6743,17 +6818,6 @@ function renderVerifySummary() {
     chips.push(`<span class="cr-chip ok">🔥 盛り上げ進行：ON</span>`);
   }
   if (cfg.avoidDupPair) {
-    const fixedAlwaysKeys = new Set();
-    const fixedLimitedMax = {};
-    if (!isNum) {
-      (cfg.fixedPairs || []).forEach(fp => {
-        if (!fp.p1 || !fp.p2 || fp.p1 === fp.p2) return;
-        const k = pairKey(fp.p1, fp.p2);
-        const cnt = parseInt(fp.count, 10) || 0;
-        if (cnt === 0) fixedAlwaysKeys.add(k);
-        else fixedLimitedMax[k] = Math.max(fixedLimitedMax[k] || 1, cnt);
-      });
-    }
     let avoidDupCount = 0;
     Object.entries(pairCnt).forEach(([k, v]) => {
       const allowed = fixedLimitedMax[k] || 1;
@@ -6778,7 +6842,7 @@ function renderVerifySummary() {
 
   renderVerifyCourtGrid(ps, isNum, isTeam, redSet);
   renderPlayerScheduleSearchUIs();
-  renderVerifyPairMatrix(ps, playCnt, isNum, isTeam, redSet);
+  renderVerifyPairMatrix(ps, playCnt, isNum, isTeam, redSet, pairOccurrences);
 }
 
 function jumpToMatchCard(r, cIdx) {
@@ -6839,7 +6903,7 @@ function escapeHtmlMini(str) {
     .replace(/'/g, "&#39;");
 }
 
-function renderVerifyPairMatrix(players, playCnt, isNum, isTeam, redSet) {
+function renderVerifyPairMatrix(players, playCnt, isNum, isTeam, redSet, pairOccurrences) {
   const wrap = document.getElementById("verifyPairMatrixWrap");
   const tableWrap = document.getElementById("verifyPairMatrixTableWrap");
   if (!wrap || !tableWrap) return;
@@ -6853,27 +6917,63 @@ function renderVerifyPairMatrix(players, playCnt, isNum, isTeam, redSet) {
   wrap.style.display = "block";
   const { pairMap, vsMap } = computeSchedulePairVsMatrix(cur());
   const fmtLbl = (p) => escapeHtmlMini(isNum ? `${p}番` : p);
+  const getR = (p) => (cachedRatings && cachedRatings.ratings && cachedRatings.ratings[p] !== undefined)
+    ? cachedRatings.ratings[p]
+    : DEFAULT_RATING;
+  const cmpRatingDesc = (a, b) => {
+    const diff = getR(b) - getR(a);
+    if (Math.abs(diff) > 1e-9) return diff;
+    return String(a).localeCompare(String(b), "ja");
+  };
 
-  const headCells = players.map(p => {
-    const cnt = playCnt && playCnt[p] !== undefined ? `<br><span style="font-size:9.5px;font-weight:700;color:var(--text-muted);">${playCnt[p]}戦</span>` : "";
-    return `<th>${fmtLbl(p)}${cnt}</th>`;
+  let orderedPlayers = [];
+  let teamBoundaryIdx = -1;
+  if (isNum) {
+    orderedPlayers = [...players].sort((a, b) => Number(a) - Number(b));
+  } else if (isTeam) {
+    const redList = players.filter(p => redSet && redSet.has(p)).sort(cmpRatingDesc);
+    const whiteList = players.filter(p => !redSet || !redSet.has(p)).sort(cmpRatingDesc);
+    orderedPlayers = [...redList, ...whiteList];
+    if (redList.length > 0 && whiteList.length > 0) {
+      teamBoundaryIdx = redList.length - 1;
+    }
+  } else {
+    orderedPlayers = [...players].sort(cmpRatingDesc);
+  }
+
+  const headCells = orderedPlayers.map((p, colIdx) => {
+    const tag = isTeam ? (redSet && redSet.has(p) ? '<span class="team-tag red">紅</span>' : '<span class="team-tag white">白</span>') : "";
+    const rateSpan = isNum ? "" : `<span class="vm-rate rating-only">R${getR(p).toFixed(1)}</span>`;
+    const cnt = playCnt && playCnt[p] !== undefined ? `<span class="vm-th-sub">${playCnt[p]}戦</span>` : "";
+    const bCls = colIdx === teamBoundaryIdx ? ' class="vm-team-boundary-col"' : "";
+    return `<th${bCls}>${tag}${fmtLbl(p)}${rateSpan}${cnt}</th>`;
   }).join("");
 
-  const bodyRows = players.map(rp => {
+  const bodyRows = orderedPlayers.map((rp, rowIdx) => {
     const tag = isTeam ? (redSet && redSet.has(rp) ? '<span class="team-tag red">紅</span>' : '<span class="team-tag white">白</span>') : "";
-    const cells = players.map(cp => {
+    const rateSpan = isNum ? "" : `<span class="vm-rate rating-only">R${getR(rp).toFixed(1)}</span>`;
+    const rowCls = rowIdx === teamBoundaryIdx ? ' class="vm-team-boundary-row"' : "";
+    const cells = orderedPlayers.map((cp, colIdx) => {
+      const bCls = colIdx === teamBoundaryIdx ? " vm-team-boundary-col" : "";
       if (rp === cp) {
-        return `<td class="vm-cell-self">−</td>`;
+        return `<td class="vm-cell-self${bCls}">−</td>`;
       }
       const k = pairKey(rp, cp);
       const pc = pairMap[k] || 0;
       const vc = vsMap[k] || 0;
-      const cellCls = pc >= 2 ? "vm-cell-p2" : (pc === 1 ? "vm-cell-p1" : "vm-cell-p0");
+      const occ = pairOccurrences && pairOccurrences[k] ? pairOccurrences[k] : [];
+      const isClickable = pc >= 2 && occ.length > 0;
+      const cellCls = (pc >= 2 ? "vm-cell-p2" : (pc === 1 ? "vm-cell-p1" : "vm-cell-p0"))
+        + (isClickable ? " vm-clickable" : "")
+        + bCls;
       const pCls = pc >= 2 ? "c2" : (pc === 1 ? "c1" : "c0");
-      return `<td class="${cellCls}"><div class="vm-p ${pCls}">P:${pc}</div><div class="vm-v">V:${vc}</div></td>`;
+      const jumpAttrs = isClickable
+        ? ` data-vm-r="${occ[0].r}" data-vm-c="${occ[0].cIdx}" title="重複ペア発生: ${escapeHtmlMini(occ.map(x => `R${x.r}(${x.court})`).join(" / "))}（タップでR${occ[0].r}へ移動）"`
+        : "";
+      return `<td class="${cellCls}"${jumpAttrs}><div class="vm-p ${pCls}">P:${pc}</div><div class="vm-v">V:${vc}</div></td>`;
     }).join("");
 
-    return `<tr><td>${tag}${fmtLbl(rp)}</td>${cells}</tr>`;
+    return `<tr${rowCls}><td>${tag}${fmtLbl(rp)}${rateSpan}</td>${cells}</tr>`;
   }).join("");
 
   tableWrap.innerHTML = `
@@ -6886,6 +6986,14 @@ function renderVerifyPairMatrix(players, playCnt, isNum, isTeam, redSet) {
       </thead>
       <tbody>${bodyRows}</tbody>
     </table>`;
+
+  tableWrap.querySelectorAll("td.vm-clickable").forEach(td => {
+    td.onclick = () => {
+      const jr = parseInt(td.dataset.vmR, 10);
+      const jc = parseInt(td.dataset.vmC, 10);
+      if (!isNaN(jr) && !isNaN(jc)) jumpToMatchCard(jr, jc);
+    };
+  });
 }
 
 
