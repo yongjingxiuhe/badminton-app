@@ -464,6 +464,15 @@
   .edit-warn-box { display: none; background: var(--amber-bg); border: 1px solid rgba(245, 158, 11, 0.6); color: #fde68a; font-size: 12px; font-weight: 700; border-radius: 9px; padding: 8px 10px; margin-bottom: 10px; }
   .edit-warn-box.error { background: var(--red-bg); border-color: rgba(239, 68, 68, 0.65); color: #fca5a5; }
   .modal-footer { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; margin-top: 12px; }
+  .unsaved-modal-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+  .unsaved-session-box {
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 12px; margin-bottom: 10px; font-size: 12.5px; line-height: 1.5;
+  }
+  .unsaved-session-box .us-main { font-weight: 800; color: var(--text); font-size: 13.5px; }
+  .unsaved-session-box .us-meta { color: var(--accent); font-weight: 700; margin-top: 2px; font-size: 12px; }
+  .unsaved-warn-msg { font-size: 12.5px; color: #fde68a; background: var(--amber-bg); border: 1px solid rgba(245, 158, 11, 0.55); border-radius: 9px; padding: 9px 11px; margin: 0 0 12px 0; line-height: 1.5; font-weight: 700; }
+  .unsaved-actions-stack { display: flex; flex-direction: column; gap: 8px; }
 
   .regen-player-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; max-height: 220px; overflow-y: auto; padding: 4px 0; margin-bottom: 10px; }
   .regen-chip {
@@ -2535,6 +2544,23 @@
   </div>
 </div>
 
+<!-- Unsaved Changes 3-Choice Modal -->
+<div class="modal-backdrop" id="unsavedSwitchModal" style="z-index:640;">
+  <div class="modal-dialog" style="max-width:440px;">
+    <div class="unsaved-modal-header">
+      <h3 class="modal-title" id="unsavedModalTitle" style="margin:0;">⚠️ 未保存の変更があります</h3>
+      <button type="button" class="pp-close-btn" id="btnUnsavedCloseX" aria-label="閉じる">×</button>
+    </div>
+    <div class="unsaved-session-box" id="unsavedSessionSummary"></div>
+    <p class="unsaved-warn-msg" id="unsavedWarnMsg"></p>
+    <div class="unsaved-actions-stack">
+      <button type="button" class="action-btn btn-green" id="btnUnsavedSaveProceed" style="margin-bottom:0;"></button>
+      <button type="button" class="action-btn btn-danger" id="btnUnsavedDiscardProceed" style="margin-bottom:0;"></button>
+      <button type="button" class="action-btn btn-secondary" id="btnUnsavedCancel" style="margin-bottom:0;">キャンセル（このまま続ける）</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast">完了しました</div>
 
 <script>
@@ -2987,6 +3013,7 @@ function performUndo() {
   const entry = undoStack.pop();
   try {
     appState = ensureFields(JSON.parse(entry.state));
+    if (typeof deletedSessionIds !== "undefined") deletedSessionIds.clear();
     if (typeof syncCalendarViewToDate === "function") syncCalendarViewToDate(appState.current.date);
     saveState();
     renderAll();
@@ -6133,11 +6160,15 @@ function syncCalendarViewToDate(dateStr) {
   calViewMonth = parseInt(parts[1], 10) - 1;
 }
 
+const deletedSessionIds = new Set();
+let pendingUnsavedModalCtx = null;
+
 function saveCurrentToHistoryInternal() {
   if (isCurNumberMode()) return false;
   syncSetupFormToCurrentConfig({ save: false });
   syncAllUiSettingsToCurrent({ save: false });
   const snap = deepClone(cur()); snap.savedAt = new Date().toISOString();
+  deletedSessionIds.delete(snap.id);
   const idx = appState.history.findIndex(h => h.id === snap.id);
   if (idx >= 0) appState.history[idx] = snap; else appState.history.unshift(snap);
   appState.history.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
@@ -6151,17 +6182,57 @@ function saveCurrentToHistoryInternal() {
 }
 
 function saveCurrentToPlannedInternal() {
-  if (isCurNumberMode()) return false;
+  if (isCurNumberMode()) return { saved: false, overwrittenDup: false, updatedExisting: false };
   syncSetupFormToCurrentConfig({ save: false });
   syncAllUiSettingsToCurrent({ save: false });
   if (!Array.isArray(appState.plannedSessions)) appState.plannedSessions = [];
   const snap = deepClone(cur()); snap.savedAt = new Date().toISOString();
+  deletedSessionIds.delete(snap.id);
+  const snapDate = (snap.date || "").trim();
+  const snapTitle = ((snap.config && snap.config.title) || "").trim();
   const idx = appState.plannedSessions.findIndex(p => p.id === snap.id);
-  if (idx >= 0) appState.plannedSessions[idx] = snap; else appState.plannedSessions.push(snap);
+  const dupIdx = appState.plannedSessions.findIndex(p =>
+    p.id !== snap.id &&
+    (p.date || "").trim() === snapDate &&
+    ((p.config && p.config.title) || "").trim() === snapTitle
+  );
+  let overwrittenDup = false;
+  let updatedExisting = idx >= 0;
+
+  if (dupIdx >= 0) {
+    const dup = appState.plannedSessions[dupIdx];
+    const dupTitle = ((dup.config && dup.config.title) || formatDateSlash(dup.date || "")).trim();
+    const shouldOverwrite = confirm(
+      `同じ日付・タイトルの予定「${dup.date || ""} ${dupTitle}」がすでに保管されています。
+` +
+      `既存の予定を上書きしますか？
+
+` +
+      `（「OK」で既存予定を上書き／「キャンセル」で別枠として新規追加）`
+    );
+    if (shouldOverwrite) {
+      snap.id = dup.id;
+      appState.current.id = dup.id;
+      deletedSessionIds.delete(dup.id);
+      appState.plannedSessions[dupIdx] = snap;
+      if (idx >= 0 && idx !== dupIdx) {
+        appState.plannedSessions.splice(idx, 1);
+      }
+      overwrittenDup = true;
+      updatedExisting = true;
+    } else {
+      if (idx >= 0) appState.plannedSessions[idx] = snap;
+      else appState.plannedSessions.push(snap);
+    }
+  } else {
+    if (idx >= 0) appState.plannedSessions[idx] = snap;
+    else appState.plannedSessions.push(snap);
+  }
+
   appState.plannedSessions.sort((a, b) => (a.date || "").localeCompare(b.date || ""));
   syncCalendarViewToDate(snap.date);
   saveState();
-  return true;
+  return { saved: true, overwrittenDup, updatedExisting };
 }
 
 function isSessionModifiedComparedTo(a, b) {
@@ -6178,47 +6249,153 @@ function isSessionModifiedComparedTo(a, b) {
   return norm(a) !== norm(b);
 }
 
-function confirmUnsavedBeforeSwitch(isForNewGenerate = false) {
-  if (isCurNumberMode()) return true;
-  if (!isForNewGenerate) {
+function getUnsavedCheckInfo(mode = "switch") {
+  if (isCurNumberMode()) return null;
+  if (mode === "switch") {
     syncSetupFormToCurrentConfig({ save: false });
     syncAllUiSettingsToCurrent({ save: false });
   }
   const c = cur();
+  if (!c || deletedSessionIds.has(c.id)) return null;
   const inHist = appState.history.find(h => h.id === c.id);
   const inPlan = (appState.plannedSessions || []).find(p => p.id === c.id);
-  const hasScores = countValidMatches(c).done > 0;
+  const counts = countValidMatches(c);
+  const hasScores = counts.done > 0;
 
   if (hasScores) {
     if (!inHist || isSessionModifiedComparedTo(c, inHist)) {
-      if (confirm(isForNewGenerate
-        ? "現在の開催にスコアが入力されています。新規作成前に「開催履歴」へ保存しますか？"
-        : "現在の開催にスコアが入力されています。切り替える前に「開催履歴」へ保存しますか？")) {
-        saveCurrentToHistoryInternal();
-      } else if (isForNewGenerate) {
-        return false;
-      }
+      return { kind: "history", hasScores: true, done: counts.done, total: counts.total, session: c };
     }
-    return true;
+    return null;
   }
 
-  // スコア未入力時：未保管の対戦表（デフォルト初期サンプル除く）や、変更がある予定をチェック
+  if (mode === "generatePlanned") return null;
+
   const isDefaultUnmodified = c.id === "sess_default_15r" && !inHist && !inPlan;
   if (!isDefaultUnmodified) {
     if (!inHist && !inPlan) {
-      if (confirm(isForNewGenerate
-        ? "現在表示中の対戦表は未保存です。「予定」として保管してから新規作成しますか？（「キャンセル」で保管せず続行）"
-        : "現在表示中の対戦表は未保存です。切り替える前に「予定」として保管しますか？（「キャンセル」で保管せず切替）")) {
-        saveCurrentToPlannedInternal();
-      }
-    } else if (inPlan && isSessionModifiedComparedTo(c, inPlan)) {
-      if (confirm("開いている予定に変更があります。切り替える前に上書き保存しますか？（「キャンセル」で保存せず切替）")) {
-        saveCurrentToPlannedInternal();
-      }
+      return { kind: "planned_new", hasScores: false, done: counts.done, total: counts.total, session: c };
+    }
+    if (inPlan && isSessionModifiedComparedTo(c, inPlan)) {
+      return { kind: "planned_update", hasScores: false, done: counts.done, total: counts.total, session: c };
     }
   }
-  return true;
+  return null;
 }
+
+function closeUnsavedSwitchModal() {
+  const modal = document.getElementById("unsavedSwitchModal");
+  if (modal) modal.classList.remove("open");
+  pendingUnsavedModalCtx = null;
+  if (typeof syncBodyScrollLock === "function") syncBodyScrollLock();
+}
+
+function openUnsavedSwitchModal(info, mode, onProceed) {
+  const modal = document.getElementById("unsavedSwitchModal");
+  if (!modal) {
+    onProceed();
+    return;
+  }
+  const c = info.session;
+  const titleText = ((c.config && c.config.title) || formatDateSlash(c.date || "")).trim();
+  const isGen = (mode === "generate" || mode === "generatePlanned");
+  const actionNoun = isGen ? "新規作成" : "切り替える";
+  const actionVerb = isGen ? "新規作成する" : "切り替える";
+
+  const titleEl = document.getElementById("unsavedModalTitle");
+  if (titleEl) {
+    titleEl.textContent = info.hasScores ? "⚠️ 未保存のスコアがあります" : "⚠️ 未保存の変更があります";
+  }
+
+  const summaryEl = document.getElementById("unsavedSessionSummary");
+  if (summaryEl) {
+    summaryEl.innerHTML =
+      `<div class="us-main">${escapeHtmlMini(c.date || "")} ${escapeHtmlMini(titleText)}</div>` +
+      `<div class="us-meta">スコア進捗：入力済 ${info.done} / ${info.total}試合</div>`;
+  }
+
+  const warnEl = document.getElementById("unsavedWarnMsg");
+  if (warnEl) {
+    if (info.hasScores) {
+      warnEl.textContent = `現在の開催には未保存のスコア（${info.done}試合分）があります。${actionVerb}前に保存しますか？`;
+    } else if (info.kind === "planned_update") {
+      warnEl.textContent = `開いている予定に変更があります。${actionVerb}前に上書き保存しますか？`;
+    } else {
+      warnEl.textContent = `現在表示中の対戦表は未保存です。${actionVerb}前に予定として保管しますか？`;
+    }
+  }
+
+  const btnSave = document.getElementById("btnUnsavedSaveProceed");
+  const btnDiscard = document.getElementById("btnUnsavedDiscardProceed");
+  if (btnSave) {
+    if (info.hasScores) {
+      btnSave.textContent = `💾 履歴に保存して${actionNoun}`;
+    } else if (info.kind === "planned_update") {
+      btnSave.textContent = `📅 予定を上書き保存して${actionNoun}`;
+    } else {
+      btnSave.textContent = `📅 予定として保存して${actionNoun}`;
+    }
+  }
+  if (btnDiscard) {
+    btnDiscard.textContent = `🗑️ 保存せず破棄して${actionNoun}`;
+  }
+
+  pendingUnsavedModalCtx = { info, mode, onProceed };
+  modal.classList.add("open");
+  if (typeof syncBodyScrollLock === "function") syncBodyScrollLock();
+}
+
+function requestUnsavedAction(mode, onProceed) {
+  const info = getUnsavedCheckInfo(mode);
+  if (!info) {
+    onProceed();
+    return;
+  }
+  openUnsavedSwitchModal(info, mode, onProceed);
+}
+
+(function bindUnsavedSwitchModalEvents() {
+  const modal = document.getElementById("unsavedSwitchModal");
+  const btnSave = document.getElementById("btnUnsavedSaveProceed");
+  const btnDiscard = document.getElementById("btnUnsavedDiscardProceed");
+  const btnCancel = document.getElementById("btnUnsavedCancel");
+  const btnCloseX = document.getElementById("btnUnsavedCloseX");
+
+  if (btnSave) {
+    btnSave.onclick = () => {
+      const ctx = pendingUnsavedModalCtx;
+      if (!ctx) { closeUnsavedSwitchModal(); return; }
+      if (ctx.info.hasScores) {
+        saveCurrentToHistoryInternal();
+      } else {
+        saveCurrentToPlannedInternal();
+      }
+      const next = ctx.onProceed;
+      closeUnsavedSwitchModal();
+      next();
+    };
+  }
+  if (btnDiscard) {
+    btnDiscard.onclick = () => {
+      const ctx = pendingUnsavedModalCtx;
+      if (!ctx) { closeUnsavedSwitchModal(); return; }
+      if (ctx.info.hasScores) {
+        const ok = confirm(`⚠ 入力済みの ${ctx.info.done}試合分のスコアが失われます。本当に破棄しますか？`);
+        if (!ok) return;
+      }
+      const next = ctx.onProceed;
+      closeUnsavedSwitchModal();
+      next();
+    };
+  }
+  if (btnCancel) btnCancel.onclick = () => closeUnsavedSwitchModal();
+  if (btnCloseX) btnCloseX.onclick = () => closeUnsavedSwitchModal();
+  if (modal) {
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) closeUnsavedSwitchModal();
+    });
+  }
+})();
 
 function syncAttendeesAndTeamsFromSession(sess) {
   if (!sess || !sess.config) return;
@@ -6272,27 +6449,29 @@ function syncAttendeesAndTeamsFromSession(sess) {
 }
 
 function openSessionIntoCurrent(sess, toastMsg) {
-  if (!confirmUnsavedBeforeSwitch(false)) return;
-  const hasSavedUi = !!(sess && sess.uiSettings && typeof sess.uiSettings === "object");
-  appState.current = ensureFields({ current: deepClone(sess), history: [], plannedSessions: [] }).current;
-  if (hasSavedUi) {
-    appState.current.uiSettings = normalizeUiSettings(sess.uiSettings, appState);
-    applyCurrentUiSettingsToApp();
-  } else {
-    appState.current.uiSettings = normalizeUiSettings(null, appState);
-    renderPptxSettingsUI();
-  }
-  syncAttendeesAndTeamsFromSession(appState.current);
-  if (appState.current.date) {
-    calSelectedDate = appState.current.date;
-    const parts = appState.current.date.split("-");
-    if (parts.length === 3) {
-      calViewYear = parseInt(parts[0], 10) || calViewYear;
-      calViewMonth = (parseInt(parts[1], 10) - 1);
+  requestUnsavedAction("switch", () => {
+    pushUndo("開催切替");
+    const hasSavedUi = !!(sess && sess.uiSettings && typeof sess.uiSettings === "object");
+    appState.current = ensureFields({ current: deepClone(sess), history: [], plannedSessions: [] }).current;
+    if (hasSavedUi) {
+      appState.current.uiSettings = normalizeUiSettings(sess.uiSettings, appState);
+      applyCurrentUiSettingsToApp();
+    } else {
+      appState.current.uiSettings = normalizeUiSettings(null, appState);
+      renderPptxSettingsUI();
     }
-  }
-  saveState(); renderAll();
-  showToast(toastMsg || `${sess.date} の開催を読み込みました`);
+    syncAttendeesAndTeamsFromSession(appState.current);
+    if (appState.current.date) {
+      calSelectedDate = appState.current.date;
+      const parts = appState.current.date.split("-");
+      if (parts.length === 3) {
+        calViewYear = parseInt(parts[0], 10) || calViewYear;
+        calViewMonth = (parseInt(parts[1], 10) - 1);
+      }
+    }
+    saveState(); renderAll();
+    showToast(toastMsg || `${sess.date} の開催を読み込みました`);
+  });
 }
 
 function startCreateForDate(dateStr) {
@@ -6385,21 +6564,8 @@ function executeGenerateSchedule(saveAsPlanned = false) {
     ? Array.from({ length: Math.max(4, Math.min(40, parseInt(document.getElementById("inpNumberPlayers").value, 10) || 8)) }, (_, i) => String(i + 1))
     : appState.selectedAttendees.filter(p => appState.memberMaster.includes(p));
 
-  if (!saveAsPlanned) {
-    if (!confirmUnsavedBeforeSwitch(true)) return;
-  } else {
-    // 予定として作成・保管する際も、現在表示中のスコアあり未保存データだけは守る
-    if (!isCurNumberMode() && countValidMatches(cur()).done > 0) {
-      const inHist = appState.history.find(h => h.id === cur().id);
-      if (!inHist || isSessionModifiedComparedTo(cur(), inHist)) {
-        if (confirm("現在の開催にスコアが入力されています。予定を作成する前に「開催履歴」へ保存しますか？")) {
-          saveCurrentToHistoryInternal();
-        }
-      }
-    }
-  }
-
-  refreshRatingsCache(); syncDraftTeamsWithAttendees();
+  requestUnsavedAction(saveAsPlanned ? "generatePlanned" : "generate", () => {
+    refreshRatingsCache(); syncDraftTeamsWithAttendees();
   try {
     const isManualGen = (selectedGenMode === "manual");
     if (isManualGen && players.length < 4) {
@@ -6445,8 +6611,9 @@ function executeGenerateSchedule(saveAsPlanned = false) {
     appState.feeConfig.discountCnt = 0;
     syncAllUiSettingsToCurrent({ save: false });
 
+    let planSaveRes = null;
     if (saveAsPlanned) {
-      saveCurrentToPlannedInternal();
+      planSaveRes = saveCurrentToPlannedInternal();
       calSelectedDate = date;
       const parts = date.split("-");
       if (parts.length === 3) {
@@ -6468,10 +6635,14 @@ function executeGenerateSchedule(saveAsPlanned = false) {
       window.scrollTo({ top: 0, behavior: "smooth" });
       showToast("✍️ 任意（手動）セッションを作成しました！「＋ 任意の試合を追加」から作成できます");
     } else {
-      showToast(saveAsPlanned ? `📅 「${date} ${title}」を予定として作成・保管しました！` : "新しい対戦表を作成しました！");
+      const planToast = (planSaveRes && planSaveRes.overwrittenDup)
+        ? `📅 「${date} ${title}」の既存予定を上書き保存しました！`
+        : `📅 「${date} ${title}」を予定として作成・保管しました！`;
+      showToast(saveAsPlanned ? planToast : "新しい対戦表を作成しました！");
       document.getElementById("verifyBox").scrollIntoView({ behavior: "smooth" });
     }
   } catch (err) { alert(err.message); }
+  });
 }
 
 document.getElementById("btnGenerate").onclick = () => executeGenerateSchedule(false);
@@ -7806,6 +7977,7 @@ function renderCalendarDayDetail(sessMap) {
         delPlanBtn.onclick = () => {
           if (confirm(`予定「${sess.date} ${sess.config.title}」を削除しますか？`)) {
             pushUndo("予定削除");
+            deletedSessionIds.add(sess.id);
             appState.plannedSessions = (appState.plannedSessions || []).filter(x => x.id !== sess.id);
             saveState(); renderAll(); showToast("予定を削除しました");
           }
@@ -7903,6 +8075,7 @@ function renderHistoryTab() {
       card.querySelector(`[data-dp="${ps.id}"]`).onclick = () => {
         if (confirm(`予定「${ps.date} ${ps.config.title}」を削除しますか？`)) {
           pushUndo("予定削除");
+          deletedSessionIds.add(ps.id);
           appState.plannedSessions = (appState.plannedSessions || []).filter(x => x.id !== ps.id);
           saveState(); renderAll(); showToast("予定を削除しました");
         }
@@ -7929,7 +8102,7 @@ function renderHistoryTab() {
       openSessionIntoCurrent(h, `${h.date} の開催を読み込みました`);
     };
     card.querySelector(`[data-dh="${h.id}"]`).onclick = () => {
-      if (confirm(`「${h.date} ${h.config.title}」を削除しますか？`)) { pushUndo("履歴削除"); appState.history = appState.history.filter(x => x.id !== h.id); saveState(); renderAll(); showToast("履歴を削除しました"); }
+      if (confirm(`「${h.date} ${h.config.title}」を削除しますか？`)) { pushUndo("履歴削除"); deletedSessionIds.add(h.id); appState.history = appState.history.filter(x => x.id !== h.id); saveState(); renderAll(); showToast("履歴を削除しました"); }
     };
     container.appendChild(card);
   });
@@ -7957,9 +8130,10 @@ document.getElementById("btnSaveToPlanned").onclick = () => {
   if (isCurNumberMode()) return;
   const wasPlanned = (appState.plannedSessions || []).some(p => p.id === cur().id);
   pushUndo(wasPlanned ? "予定上書き" : "予定保存");
-  saveCurrentToPlannedInternal();
+  const res = saveCurrentToPlannedInternal();
   renderAll();
-  showToast(wasPlanned
+  const isOverwritten = wasPlanned || (res && res.overwrittenDup);
+  showToast(isOverwritten
     ? `📅 「${cur().date} ${cur().config.title}」の予定を上書き保存しました！`
     : `📅 「${cur().date} ${cur().config.title}」を予定として保管しました！`);
 };
