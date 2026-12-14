@@ -332,16 +332,22 @@
   .match-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 9px 10px; margin-bottom: 8px; }
   .match-card.completed { border-color: rgba(34, 197, 94, 0.55); }
   .match-card.deuce-active { border-color: rgba(245, 158, 11, 0.8); box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.3); }
-  .match-top { display: flex; flex-direction: row; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 7px; width: 100%; }
-  .match-top-left-col { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
-  .match-top-left { display: flex; align-items: center; gap: 4px; min-width: 0; flex-wrap: nowrap; }
-  .match-actions { display: flex; align-items: center; gap: 3px; flex-shrink: 0; flex-wrap: nowrap; }
+  .match-top { display: flex; flex-direction: column; gap: 5px; margin-bottom: 7px; width: 100%; }
+  .match-top-row1 { display: flex; flex-direction: row; justify-content: space-between; align-items: center; gap: 6px; width: 100%; min-width: 0; }
+  .match-top-left { display: flex; align-items: center; gap: 4px; min-width: 0; flex-wrap: nowrap; flex-shrink: 0; }
+  .match-actions { display: flex; align-items: center; justify-content: flex-end; gap: 3px; flex-wrap: wrap; min-width: 0; }
   .match-actions button {
     height: 25px; padding: 0 6px; font-size: 10.5px; font-weight: 700; line-height: 1;
     border-radius: 6px; white-space: nowrap; flex-shrink: 0; word-break: keep-all;
     display: inline-flex; align-items: center; justify-content: center;
   }
-  .match-rate-row { display: flex; align-items: center; min-width: 0; max-width: 100%; }
+  .match-rate-row { display: flex; align-items: center; width: 100%; min-width: 0; }
+  @media (max-width: 480px) {
+    .match-top-row1 { gap: 4px; }
+    .match-actions { gap: 2.5px; }
+    .match-actions button { height: 24px; padding: 0 5px; font-size: 10px; }
+    .match-top-row1 .court-badge { padding: 0 6px; font-size: 10.5px; }
+  }
   .edit-match-btn { background: rgba(56, 189, 248, 0.14); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.45); cursor: pointer; }
   .reshuffle-match-btn { background: rgba(245, 158, 11, 0.18); color: #fde68a; border: 1px solid rgba(245, 158, 11, 0.55); cursor: pointer; }
   .speak-match-btn { background: rgba(20, 184, 166, 0.18); color: #5eead4; border: 1px solid rgba(20, 184, 166, 0.5); cursor: pointer; padding: 0 6px !important; }
@@ -373,7 +379,7 @@
     font-size: 10px; font-weight: 900; padding: 2px 7px; border-radius: 6px;
     background: linear-gradient(135deg, #f59e0b, #ef4444); color: #fff; letter-spacing: 0.04em;
   }
-  .rate-diff-badge { font-size: 9.5px; font-weight: 700; padding: 1px 6px; border-radius: 5px; background: var(--purple-bg); color: #ddd6fe; border: 1px solid rgba(167, 139, 250, 0.35); display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.35; }
+  .rate-diff-badge { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 5px; background: var(--purple-bg); color: #ddd6fe; border: 1px solid rgba(167, 139, 250, 0.35); display: inline-block; max-width: 100%; white-space: normal; word-break: keep-all; line-height: 1.35; }
   .number-match-line { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 10px 8px; background: var(--surface-2); border-radius: 10px; font-size: 17px; font-weight: 800; }
   .number-match-line .vs-lbl { color: var(--gold); font-size: 14px; }
 
@@ -1252,6 +1258,62 @@
     color: #fde68a;
     margin-bottom: 7px;
     font-size: 12.5px;
+  }
+  .dup-accordion-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .dup-accordion {
+    background: rgba(11, 19, 43, 0.42);
+    border: 1px solid rgba(245, 158, 11, 0.38);
+    border-radius: 9px;
+    overflow: hidden;
+  }
+  .dup-accordion-summary {
+    list-style: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    font-size: 12px;
+    font-weight: 800;
+    color: #fde68a;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .dup-accordion-summary::-webkit-details-marker {
+    display: none;
+  }
+  .dup-accordion-summary-left {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .dup-accordion-count {
+    font-size: 11px;
+    font-weight: 800;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: rgba(245, 158, 11, 0.22);
+    color: #fef3c7;
+    border: 1px solid rgba(245, 158, 11, 0.48);
+    white-space: nowrap;
+  }
+  .dup-accordion-chevron {
+    font-size: 11px;
+    color: #fcd34d;
+    transition: transform 0.18s ease;
+    flex-shrink: 0;
+  }
+  .dup-accordion[open] > .dup-accordion-summary .dup-accordion-chevron {
+    transform: rotate(90deg);
+  }
+  .dup-accordion > .dup-item-list {
+    padding: 0 8px 8px;
   }
   .dup-item-list {
     display: flex;
@@ -4710,6 +4772,38 @@ function findFirstUnplayedRound() {
   return null;
 }
 
+function isRoundCompletedOf(sess, roundNum) {
+  if (!sess || isCurNumberMode()) return false;
+  const item = (sess.schedule || []).find(it => it.r === roundNum);
+  if (!item || !item.matches || item.matches.length === 0) return false;
+  return item.matches.every((_, idx) => isMatchValidOf(sess, matchId(item.r, idx)));
+}
+
+function scrollToRoundTop(roundNum, smooth = true) {
+  const el = document.getElementById(`round-${roundNum}`);
+  if (!el) return;
+  const headerEl = document.querySelector("header");
+  const headerH = headerEl ? headerEl.getBoundingClientRect().height : 96;
+  const targetY = Math.max(0, el.getBoundingClientRect().top + window.scrollY - headerH - 8);
+  window.scrollTo({ top: targetY, behavior: smooth ? "smooth" : "auto" });
+}
+
+function updateUIAfterScoreMutation(roundNum, wasRoundDoneBefore) {
+  const isNowDone = isRoundCompletedOf(cur(), roundNum);
+  const autoCollapsedNow = !wasRoundDoneBefore && isNowDone && !!appState.collapseCompleted && !expandedCompletedRounds.has(roundNum);
+  const nextR = autoCollapsedNow ? findFirstUnplayedRound() : null;
+  if (autoCollapsedNow && nextR !== null) {
+    updateUIKeepScroll({ skipRestoreScroll: true });
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        scrollToRoundTop(nextR, true);
+      });
+    });
+  } else {
+    updateUIKeepScroll();
+  }
+}
+
 function renderJumpBar() {
   const bar = document.getElementById("jumpBar");
   bar.innerHTML = "";
@@ -4899,21 +4993,21 @@ function createMatchCard(r, cIdx, m) {
   card.id = `match-card-${r}-${cIdx}`;
   card.innerHTML = `
     <div class="match-top">
-      <div class="match-top-left-col">
+      <div class="match-top-row1">
         <div class="match-top-left">
           <span class="court-badge ${cIdx % 2 === 1 ? 'alt' : ''}">${m.court}</span>
           ${deuceBadgeHtml}
         </div>
-        <div class="match-rate-row rating-only"><span class="rate-diff-badge">R ${r1.toFixed(1)} vs ${r2.toFixed(1)} (差${Math.abs(r1 - r2).toFixed(2)})</span></div>
+        <div class="match-actions">
+          ${predBtnHtml}
+          <button class="speak-match-btn" data-speak="${r}_${cIdx}" title="音声読み上げ">🔊</button>
+          <button class="reshuffle-match-btn" data-reshuffle="${r}_${cIdx}" title="このコートだけ部分入れ替え">🔄組替</button>
+          <button class="edit-match-btn" data-edit="${r}_${cIdx}">編集</button>
+          ${isCurManualMode() ? `<button class="del-match-btn" data-delmatch="${r}_${cIdx}" title="この試合を削除">削除</button>` : ""}
+          <button class="clear-btn" data-clear="${id}">クリア</button>
+        </div>
       </div>
-      <div class="match-actions">
-        ${predBtnHtml}
-        <button class="speak-match-btn" data-speak="${r}_${cIdx}" title="音声読み上げ">🔊</button>
-        <button class="reshuffle-match-btn" data-reshuffle="${r}_${cIdx}" title="このコートだけ部分入れ替え">🔄組替</button>
-        <button class="edit-match-btn" data-edit="${r}_${cIdx}">編集</button>
-        ${isCurManualMode() ? `<button class="del-match-btn" data-delmatch="${r}_${cIdx}" title="この試合を削除">削除</button>` : ""}
-        <button class="clear-btn" data-clear="${id}">クリア</button>
-      </div>
+      <div class="match-rate-row rating-only"><span class="rate-diff-badge">R ${r1.toFixed(1)} vs ${r2.toFixed(1)} (差${Math.abs(r1 - r2).toFixed(2)})</span></div>
     </div>
     <div class="team-row ${w1 ? 'winner' : ''}">
       <div class="team-name">${tag1}${m.p1[0]}・${m.p1[1]}${chHtml(1)}${w1 ? '<span class="win-tag">WIN</span>' : ''}</div>
@@ -4954,11 +5048,12 @@ function createMatchCard(r, cIdx, m) {
   card.querySelector(`[data-clear="${id}"]`).onclick = () => { pushUndo(`第${r}R スコアクリア`); delete cur().scores[id]; touchMatchPlayersSkillAt(r, cIdx); saveState(); updateUIKeepScroll(); };
   card.querySelectorAll("[data-setpts]").forEach(btn => {
     btn.onclick = () => {
+      const wasRoundDone = isRoundCompletedOf(cur(), r);
       pushUndo(`第${r}R スコア入力`);
       if (!cur().scores[id]) cur().scores[id] = { s1: "", s2: "" };
       cur().scores[id][btn.dataset.side] = String(btn.dataset.val);
       touchMatchPlayersSkillAt(r, cIdx);
-      saveState(); updateUIKeepScroll();
+      saveState(); updateUIAfterScoreMutation(r, wasRoundDone);
     };
   });
   card.querySelectorAll("[data-step]").forEach(btn => {
@@ -4967,6 +5062,7 @@ function createMatchCard(r, cIdx, m) {
       const delta = Number(btn.dataset.delta);
       const curRaw = (cur().scores[id] && cur().scores[id][side] !== undefined) ? cur().scores[id][side] : "";
       if (delta < 0 && curRaw === "") return;
+      const wasRoundDone = isRoundCompletedOf(cur(), r);
       pushUndo(`第${r}R スコア調整`);
       if (!cur().scores[id]) cur().scores[id] = { s1: "", s2: "" };
       if (delta < 0) {
@@ -4980,7 +5076,7 @@ function createMatchCard(r, cIdx, m) {
         delete cur().scores[id];
       }
       touchMatchPlayersSkillAt(r, cIdx);
-      saveState(); updateUIKeepScroll();
+      saveState(); updateUIAfterScoreMutation(r, wasRoundDone);
     };
   });
   card.querySelectorAll("[data-input]").forEach(inp => {
@@ -5013,7 +5109,7 @@ function invalidateGeneratedImagePreviews() {
   if (psE) psE.style.display = "none";
 }
 
-function updateUIKeepScroll() {
+function updateUIKeepScroll(opts = {}) {
   const wasLocked = (typeof bodyScrollLocked !== "undefined" && bodyScrollLocked);
   const y = wasLocked ? savedBodyScrollY : window.scrollY;
   refreshRatingsCache();
@@ -5025,7 +5121,7 @@ function updateUIKeepScroll() {
   invalidateGeneratedImagePreviews();
   const boardModal = document.getElementById("courtBoardModal");
   if (boardModal && boardModal.classList.contains("open")) renderCourtBoard();
-  if (!wasLocked) window.scrollTo(0, y);
+  if (!wasLocked && !opts.skipRestoreScroll) window.scrollTo(0, y);
 }
 
 function updateProgress() {
@@ -7298,20 +7394,20 @@ function renderVerifySummary() {
     });
   }
 
-  // 重複カード・重複ペア一覧ボックス描画
+  // 重複カード・重複ペア一覧ボックス描画（アコーディオン折りたたみ対応）
   const dupBox = document.getElementById("verifyDupListBox");
   if (dupBox) {
     const fmtNm = (n) => isNum ? `${n}番` : n;
-    const dupEntries = [];
+    const dupCardEntries = [];
     exactDupGroups.forEach(list => {
       const sample = list[0];
       const label = `${fmtNm(sample.p1[0])}・${fmtNm(sample.p1[1])} vs ${fmtNm(sample.p2[0])}・${fmtNm(sample.p2[1])}`;
-      dupEntries.push({ type: "exact", badge: "完全一致", label, list });
+      dupCardEntries.push({ type: "exact", badge: "完全一致", label, list });
     });
     fourSetDiffPairGroups.forEach(list => {
       const sample = list[0];
       const fourNames = [...sample.p1, ...sample.p2].map(fmtNm).join("・");
-      dupEntries.push({ type: "four", badge: "同4名", label: fourNames, list });
+      dupCardEntries.push({ type: "four", badge: "同4名", label: fourNames, list });
     });
     // 重複ペア（通常重複を上位、意図的な固定ペアを下位に区別して追加）
     const normalDupPairs = [];
@@ -7330,27 +7426,45 @@ function renderVerifySummary() {
     const sortByFreqThenRound = (a, b) => (b.list.length - a.list.length) || ((a.list[0]?.r || 0) - (b.list[0]?.r || 0));
     normalDupPairs.sort(sortByFreqThenRound);
     fixedDupPairs.sort(sortByFreqThenRound);
-    dupEntries.push(...normalDupPairs, ...fixedDupPairs);
+    const dupPairEntries = [...normalDupPairs, ...fixedDupPairs];
 
-    if (dupEntries.length > 0) {
+    const renderDupSection = (title, entries, sectionKey) => {
+      if (!entries.length) return "";
+      const defaultOpen = entries.length <= 3 ? " open" : "";
+      const rowsHtml = entries.map(en => {
+        const locText = en.list.map(x => `R${x.r}(${escapeHtmlMini(x.court)})`).join(" / ");
+        const btns = en.list.map(x =>
+          `<button type="button" class="dup-jump-btn" data-jumpr="${x.r}" data-jumpc="${x.cIdx}">R${x.r} ${escapeHtmlMini(x.court)}</button>`
+        ).join("");
+        return `
+          <div class="dup-item-row">
+            <div class="dup-item-head">
+              <span class="dup-badge ${en.type}">[${en.badge}]</span>
+              <span>${escapeHtmlMini(en.label)}：${locText}</span>
+            </div>
+            <div class="dup-jump-btns">${btns}</div>
+          </div>`;
+      }).join("");
+      return `
+        <details class="dup-accordion" data-dup-section="${sectionKey}"${defaultOpen}>
+          <summary class="dup-accordion-summary">
+            <span class="dup-accordion-summary-left">
+              <span>${title}</span>
+              <span class="dup-accordion-count">${entries.length}件</span>
+            </span>
+            <span class="dup-accordion-chevron" aria-hidden="true">▸</span>
+          </summary>
+          <div class="dup-item-list">${rowsHtml}</div>
+        </details>`;
+    };
+
+    if (dupCardEntries.length > 0 || dupPairEntries.length > 0) {
       dupBox.style.display = "block";
       dupBox.innerHTML = `
-        <div class="dr-title">⚠ 重複カード・重複ペア一覧（タップで該当Rへ移動）</div>
-        <div class="dup-item-list">
-          ${dupEntries.map(en => {
-            const locText = en.list.map(x => `R${x.r}(${escapeHtmlMini(x.court)})`).join(" / ");
-            const btns = en.list.map(x =>
-              `<button type="button" class="dup-jump-btn" data-jumpr="${x.r}" data-jumpc="${x.cIdx}">R${x.r} ${escapeHtmlMini(x.court)}</button>`
-            ).join("");
-            return `
-              <div class="dup-item-row">
-                <div class="dup-item-head">
-                  <span class="dup-badge ${en.type}">[${en.badge}]</span>
-                  <span>${escapeHtmlMini(en.label)}：${locText}</span>
-                </div>
-                <div class="dup-jump-btns">${btns}</div>
-              </div>`;
-          }).join("")}
+        <div class="dr-title">⚠ 重複カード・重複ペア一覧（見出しタップで開閉・各ボタンで該当Rへ移動）</div>
+        <div class="dup-accordion-wrap">
+          ${renderDupSection("重複カード", dupCardEntries, "cards")}
+          ${renderDupSection("重複ペア", dupPairEntries, "pairs")}
         </div>`;
       dupBox.querySelectorAll(".dup-jump-btn").forEach(btn => {
         btn.onclick = () => {
@@ -7737,7 +7851,7 @@ function renderStats() {
     }));
   }
   const renderRel = (obj) => {
-    const list = Object.values(obj || {}).sort((a, b) => (b.wins / b.games) - (a.wins / a.games) || ((b.pf - b.pa) / b.games) - ((a.pf - a.pa) / a.games));
+    const list = Object.values(obj || {}).sort(compareBestPairs);
     return !list.length ? `<tr><td colspan="6" style="color:var(--text-muted);padding:12px;">データなし</td></tr>`
       : list.map(it => { const d = it.pf - it.pa, avg = ((it.pf - it.pa) / it.games).toFixed(1); return `<tr><td class="left"><strong>${it.name}</strong></td><td>${it.games}</td><td>${it.wins}-${it.losses}</td><td>${Math.round((it.wins / it.games) * 100)}%</td><td class="${d > 0 ? 'pos' : (d < 0 ? 'neg' : '')}">${d > 0 ? `+${d}` : d}</td><td class="${d > 0 ? 'pos' : (d < 0 ? 'neg' : '')}">${Number(avg) > 0 ? `+${avg}` : avg}</td></tr>`; }).join("");
   };
@@ -7760,9 +7874,9 @@ function getPlayerCareerData(playerName) {
   if (!st || st.games === 0) return null;
 
   const partners = Object.values(partnerMap[playerName] || {})
-    .sort((a, b) => (b.wins / b.games) - (a.wins / a.games) || ((b.pf - b.pa) / b.games) - ((a.pf - a.pa) / a.games) || b.games - a.games);
+    .sort(compareBestPairs);
   const opps = Object.values(oppMap[playerName] || {})
-    .sort((a, b) => (b.wins / b.games) - (a.wins / a.games) || ((b.pf - b.pa) / b.games) - ((a.pf - a.pa) / a.games) || b.games - a.games);
+    .sort(compareBestPairs);
   const toughOpps = [...opps].reverse();
 
   const matchLogs = [];
@@ -7948,6 +8062,19 @@ function getPairRatingSum(pairName) {
   if (parts.length < 2) return DEFAULT_RATING * 2;
   return (cachedRatings.ratings[parts[0]] ?? DEFAULT_RATING) + (cachedRatings.ratings[parts[1]] ?? DEFAULT_RATING);
 }
+function compareBestPairs(a, b) {
+  const gA = a.games || 0, gB = b.games || 0;
+  const wrA = gA > 0 ? a.wins / gA : 0;
+  const wrB = gB > 0 ? b.wins / gB : 0;
+  if (Math.abs(wrB - wrA) > 1e-9) return wrB - wrA;
+  const diffA = (a.pf || 0) - (a.pa || 0);
+  const diffB = (b.pf || 0) - (b.pa || 0);
+  const avgA = gA > 0 ? diffA / gA : 0;
+  const avgB = gB > 0 ? diffB / gB : 0;
+  if (Math.abs(avgB - avgA) > 1e-9) return avgB - avgA;
+  if (diffB !== diffA) return diffB - diffA;
+  return (b.wins || 0) - (a.wins || 0);
+}
 function sortAndFilterPairs(pairMap) {
   if (appState.hideRatings && pairSortBy === "rating") pairSortBy = "winrate";
   return Object.values(pairMap)
@@ -7961,11 +8088,12 @@ function sortAndFilterPairs(pairMap) {
     })
     .sort((a, b) => {
       const wrA = a.wins / a.games, wrB = b.wins / b.games;
-      const avgA = (a.pf - a.pa) / a.games, avgB = (b.pf - b.pa) / b.games;
-      if (pairSortBy === "games") return b.games - a.games || wrB - wrA || avgB - avgA;
-      if (pairSortBy === "avgdiff") return avgB - avgA || wrB - wrA || b.games - a.games;
-      if (pairSortBy === "rating") return getPairRatingSum(b.pair) - getPairRatingSum(a.pair) || wrB - wrA;
-      return wrB - wrA || avgB - avgA || b.games - a.games;
+      const diffA = a.pf - a.pa, diffB = b.pf - b.pa;
+      const avgA = diffA / a.games, avgB = diffB / b.games;
+      if (pairSortBy === "games") return b.games - a.games || compareBestPairs(a, b);
+      if (pairSortBy === "avgdiff") return (Math.abs(avgB - avgA) > 1e-9 ? avgB - avgA : 0) || compareBestPairs(a, b);
+      if (pairSortBy === "rating") return getPairRatingSum(b.pair) - getPairRatingSum(a.pair) || compareBestPairs(a, b);
+      return compareBestPairs(a, b);
     });
 }
 function getFilteredPairList() {
@@ -8655,7 +8783,7 @@ function generateResultReportImages() {
   const analysis = (includeAi && sess.geminiAnalysis) ? sess.geminiAnalysis : null;
   const fontBase = '"Hiragino Kaku Gothic ProN", "Noto Sans JP", Meiryo, sans-serif';
   const pList = Object.values(pMap).filter(p => p.games > 0).sort((a, b) => (b.wins / b.games) - (a.wins / a.games) || (b.pf - b.pa) - (a.pf - a.pa));
-  const topPairs = Object.values(pairMap).sort((a, b) => (b.wins / b.games) - (a.wins / a.games) || ((b.pf - b.pa) / b.games) - ((a.pf - a.pa) / a.games)).slice(0, 8);
+  const topPairs = Object.values(pairMap).sort(compareBestPairs).slice(0, 8);
   const completedMatches = [];
   const roundCounts = {};
   sess.schedule.forEach(item => {
@@ -8797,23 +8925,24 @@ function generateResultReportImages() {
     ctx.fillStyle = "#ffffff"; ctx.fill(); ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 2; ctx.stroke();
     ctx.fillStyle = "#0f172a"; ctx.fillRect(padX, y, contentW, thH);
 
-    const prCols = [95, 480, 170, 170, contentW - 915];
-    let px = padX; ctx.font = `800 23px ${fontBase}`; ctx.fillStyle = "#facc15"; ctx.textBaseline = "middle";
-    ["順位", "ペア", "勝-負", "勝率", "得失点差"].forEach((h, i) => {
+    const prCols = [86, 408, 146, 146, 160, contentW - 946];
+    let px = padX; ctx.font = `800 22px ${fontBase}`; ctx.fillStyle = "#facc15"; ctx.textBaseline = "middle";
+    ["順位", "ペア", "勝-負", "勝率", "平均差", "得失点差"].forEach((h, i) => {
       ctx.textAlign = i === 1 ? "left" : "center";
       ctx.fillText(h, i === 1 ? px + 18 : px + prCols[i] / 2, y + thH / 2);
       px += prCols[i];
     });
     topPairs.forEach((pr, idx) => {
-      const ry = y + thH + idx * rowH, d = pr.pf - pr.pa;
+      const ry = y + thH + idx * rowH, d = pr.pf - pr.pa, avgNum = (pr.pf - pr.pa) / pr.games;
+      const avgStr = (avgNum > 0 ? "+" : "") + avgNum.toFixed(1);
       if (idx % 2 === 1) { ctx.fillStyle = "#f1f5f9"; ctx.fillRect(padX + 1, ry, contentW - 2, rowH); }
       ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(padX, ry); ctx.lineTo(padX + contentW, ry); ctx.stroke();
       let cx = padX;
-      [String(idx + 1), pr.pair, `${pr.wins}-${pr.losses}`, `${Math.round((pr.wins / pr.games) * 100)}%`, d > 0 ? `+${d}` : String(d)].forEach((v, i) => {
+      [String(idx + 1), pr.pair, `${pr.wins}-${pr.losses}`, `${Math.round((pr.wins / pr.games) * 100)}%`, avgStr, d > 0 ? `+${d}` : String(d)].forEach((v, i) => {
         ctx.textAlign = i === 1 ? "left" : "center";
-        ctx.font = (i === 0 || i === 1 || i === 4) ? `900 26px ${fontBase}` : `800 24px ${fontBase}`;
-        ctx.fillStyle = i === 0 && idx < 3 ? "#d97706" : (i === 4 ? (d > 0 ? "#059669" : (d < 0 ? "#dc2626" : "#0f172a")) : "#0f172a");
+        ctx.font = (i === 0 || i === 1 || i === 4 || i === 5) ? `900 25px ${fontBase}` : `800 23px ${fontBase}`;
+        ctx.fillStyle = i === 0 && idx < 3 ? "#d97706" : ((i === 4 || i === 5) ? (d > 0 ? "#059669" : (d < 0 ? "#dc2626" : "#0f172a")) : "#0f172a");
         ctx.fillText(v, i === 1 ? cx + 18 : cx + prCols[i] / 2, ry + rowH / 2);
         cx += prCols[i];
       });
@@ -9199,7 +9328,12 @@ function generateScheduleImage() {
 
   mCtx.font = `700 22px ${fontBase}`;
   const rowHeights = cur().schedule.map(it => {
-    const hasCh = showCh && it.matches.some(m => getChallengeInfo(m.p1, m.p2));
+    const hasCh = showCh && it.matches.some((m, mIdx) => {
+      const mid = matchId(it.r, mIdx);
+      const mValid = isMatchValidOf(cur(), mid);
+      const mSc = mValid ? getScoreOf(cur(), mid) : null;
+      return !mValid ? !!getChallengeInfo(m.p1, m.p2) : !!(mSc && getGiantKillingInfo(m.p1, m.p2, mSc.s1, mSc.s2));
+    });
     let h = isTeam ? (hasCh ? 128 : 108) : (hasCh ? 94 : 78);
     if (hasRest && it.rest && it.rest.length) {
       if (isTeam) {
@@ -9296,7 +9430,9 @@ function generateScheduleImage() {
       if (isTeam) {
         // 2-row color-coded Red vs White bands
         const innerPad = 12, bandW = colCourtW - innerPad * 2, bandH = 36;
-        const blockH = bandH * 2 + 18 + (ch ? 18 : 0);
+        const chGapTop = (ch && ch.side === 1) ? 18 : 0;
+        const chGapBot = (ch && ch.side === 2) ? 18 : 0;
+        const blockH = bandH * 2 + 18 + chGapTop + chGapBot;
         const startY = curY + (rH - blockH) / 2;
 
         // Red band (top)
@@ -9314,12 +9450,21 @@ function generateScheduleImage() {
         ctx.fillStyle = "#7f1d1d";
         ctx.fillText(redPairTxt, cellX + innerPad + 42 + (bandW - 48) / 2, startY + bandH / 2);
 
+        if (ch && ch.side === 1) {
+          ctx.font = `italic 900 14.5px ${fontBase}`;
+          ctx.fillStyle = ch.level === 3 ? "#e11d48" : (ch.level === 2 ? "#d97706" : "#0284c7");
+          ctx.textAlign = "left";
+          ctx.fillText(`▲ ${ch.label} ${ch.stars}`, cellX + innerPad + 6, startY + bandH + 10);
+          ctx.textAlign = "center";
+        }
+
         // small VS divider
         ctx.font = `900 13px ${fontBase}`; ctx.fillStyle = "#d97706";
-        ctx.fillText("VS", cx, startY + bandH + 9);
+        ctx.textAlign = "center";
+        ctx.fillText("VS", cx, startY + bandH + chGapTop + 9);
 
         // White band (bottom)
-        const wy = startY + bandH + 18;
+        const wy = startY + bandH + chGapTop + 18;
         drawRoundedRect(ctx, cellX + innerPad, wy, bandW, bandH, 7);
         ctx.fillStyle = "#f1f5f9"; ctx.fill();
         ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 1.5; ctx.stroke();
@@ -9334,21 +9479,40 @@ function generateScheduleImage() {
         ctx.fillStyle = "#0f172a";
         ctx.fillText(whitePairTxt, cellX + innerPad + 42 + (bandW - 48) / 2, wy + bandH / 2);
 
-        if (ch) {
-          ctx.font = `italic 900 15px ${fontBase}`;
+        if (ch && ch.side === 2) {
+          ctx.font = `italic 900 14.5px ${fontBase}`;
           ctx.fillStyle = ch.level === 3 ? "#e11d48" : (ch.level === 2 ? "#d97706" : "#0284c7");
-          ctx.fillText(`${ch.label} ${ch.stars}`, cx, wy + bandH + 12);
+          ctx.textAlign = "right";
+          ctx.fillText(`▲ ${ch.label} ${ch.stars}`, cellX + colCourtW - innerPad - 6, wy + bandH + 11);
+          ctx.textAlign = "center";
         }
       } else {
         const cy = ch ? (curY + rH / 2 - 13) : (curY + rH / 2);
-        const txt = `${m.p1[0]}・${m.p1[1]}  vs  ${m.p2[0]}・${m.p2[1]}`;
+        const p1Txt = `${m.p1[0]}・${m.p1[1]}`;
+        const p2Txt = `${m.p2[0]}・${m.p2[1]}`;
+        const txt = `${p1Txt}  vs  ${p2Txt}`;
         let fs = isNum ? 34 : 28; ctx.font = `800 ${fs}px ${fontBase}`;
         while (ctx.measureText(txt).width > colCourtW - 28 && fs > 17) { fs--; ctx.font = `800 ${fs}px ${fontBase}`; }
+        const totalTxtW = ctx.measureText(txt).width;
+        const txtLeftX = cx - totalTxtW / 2;
+        const txtRightX = cx + totalTxtW / 2;
+        ctx.textAlign = "center";
         ctx.fillStyle = "#0f172a"; ctx.fillText(txt, cx, cy);
         if (ch) {
-          ctx.font = `italic 900 16px ${fontBase}`;
+          ctx.font = `italic 900 15.5px ${fontBase}`;
           ctx.fillStyle = ch.level === 3 ? "#e11d48" : (ch.level === 2 ? "#d97706" : "#0284c7");
-          ctx.fillText(`${ch.label} ${ch.stars}`, cx, curY + rH - 18);
+          const chY = curY + rH - 18;
+          if (ch.side === 1) {
+            ctx.textAlign = "left";
+            ctx.fillText(`▲ ${ch.label} ${ch.stars}`, Math.max(cellX + 14, txtLeftX), chY);
+          } else if (ch.side === 2) {
+            ctx.textAlign = "right";
+            ctx.fillText(`▲ ${ch.label} ${ch.stars}`, Math.min(cellX + colCourtW - 14, txtRightX), chY);
+          } else {
+            ctx.textAlign = "center";
+            ctx.fillText(`${ch.label} ${ch.stars}`, cx, chY);
+          }
+          ctx.textAlign = "center";
         }
       }
     });
@@ -10396,8 +10560,8 @@ async function generateBadmintonPptx() {
   if (optAwards && pList.length > 0) {
     const s = addSportSlide("特別賞", "SPECIAL AWARDS", "AWARDS");
     const awards = [];
-    const bestPair = Object.values(pairMap).sort((a, b) => (b.wins / b.games) - (a.wins / a.games) || (b.pf - b.pa) - (a.pf - a.pa))[0];
-    if (bestPair) { const d = bestPair.pf - bestPair.pa; awards.push({ title: "🤝 BEST PAIR", name: bestPair.pair, sub: `${bestPair.wins}勝${bestPair.losses}敗（勝率${Math.round((bestPair.wins / bestPair.games) * 100)}% / 差${d >= 0 ? "+" : ""}${d}）`, col: C.gold }); }
+    const bestPair = Object.values(pairMap).sort(compareBestPairs)[0];
+    if (bestPair) { const d = bestPair.pf - bestPair.pa; const avg = d / bestPair.games; awards.push({ title: "🤝 BEST PAIR", name: bestPair.pair, sub: `${bestPair.wins}勝${bestPair.losses}敗（勝率${Math.round((bestPair.wins / bestPair.games) * 100)}% / 平均${avg >= 0 ? "+" : ""}${avg.toFixed(1)} / 差${d >= 0 ? "+" : ""}${d}）`, col: C.gold }); }
     const bestDiffP = [...pList].sort((a, b) => (b.pf - b.pa) - (a.pf - a.pa))[0];
     if (bestDiffP) { const d = bestDiffP.pf - bestDiffP.pa; awards.push({ title: "🔥 POINT DIFF KING", name: bestDiffP.name, sub: `得失点差 ${d >= 0 ? "+" : ""}${d}（得点 ${bestDiffP.pf} / 失点 ${bestDiffP.pa}）`, col: C.accent }); }
     let closest = null;
@@ -11348,9 +11512,11 @@ function computeBadgesAndNemeses(sessions) {
 
   const allPairs = Object.values(pairMap);
   const pairPool = allPairs.some(pr => pr.games >= 2) ? allPairs.filter(pr => pr.games >= 2) : allPairs;
-  const bestPair = [...pairPool].sort((a, b) => (b.wins / b.games) - (a.wins / a.games) || ((b.pf - b.pa) / b.games) - ((a.pf - a.pa) / a.games) || b.wins - a.wins)[0];
+  const bestPair = [...pairPool].sort(compareBestPairs)[0];
   if (bestPair) {
-    badges.push({ icon: "🤝", title: "ベストパートナー", winner: bestPair.pair, desc: `${bestPair.wins}勝${bestPair.losses}敗（勝率 ${Math.round((bestPair.wins / bestPair.games) * 100)}%）` });
+    const bpDiff = bestPair.pf - bestPair.pa;
+    const bpAvg = bpDiff / bestPair.games;
+    badges.push({ icon: "🤝", title: "ベストパートナー", winner: bestPair.pair, desc: `${bestPair.wins}勝${bestPair.losses}敗（勝率${Math.round((bestPair.wins / bestPair.games) * 100)}% / 平均${bpAvg >= 0 ? "+" : ""}${bpAvg.toFixed(1)} / 差${bpDiff >= 0 ? "+" : ""}${bpDiff}）` });
   }
 
   const ironMan = [...pList].sort((a, b) => b.games - a.games || b.wins - a.wins)[0];
@@ -13153,6 +13319,7 @@ function closeScoreDialModal() {
 function commitScoreDial() {
   if (!scoreDialCtx) return;
   const { r, cIdx, id, s1, s2 } = scoreDialCtx;
+  const wasRoundDone = isRoundCompletedOf(cur(), r);
   pushUndo(`第${r}R スコア入力`);
   if (s1 === "" && s2 === "") {
     delete cur().scores[id];
@@ -13162,7 +13329,7 @@ function commitScoreDial() {
   touchMatchPlayersSkillAt(r, cIdx);
   closeScoreDialModal();
   saveState();
-  updateUIKeepScroll();
+  updateUIAfterScoreMutation(r, wasRoundDone);
 }
 
 function renderScoreDialUI() {
