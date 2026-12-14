@@ -2600,6 +2600,8 @@ const ELO_K = 0.16;
 // レート算出・信頼度・暫定判定の調整可能定数
 const RATING_WIN_WEIGHT = 0.35;          // 勝敗要素の重み (35%)
 const RATING_SCORE_WEIGHT = 0.65;        // 得点比率要素の重み (65%)
+const RATING_WIN_EXP_DIV = 2.0;          // 期待勝率のロジスティック除数
+const RATING_SCORE_EXP_DIV = 5.0;        // 期待得点比率のロジスティック除数（ラリー実態補正）
 const RATING_DELTA_SCALE = 1.8;          // 得点比率方式の変動スケール係数
 const RATING_CONFIDENCE_MATCHES = 10;    // 信頼度が最大(1.0)に達する通算試合数
 const RATING_CONFIDENCE_MIN = 0.25;      // 試合数が少ない選手の最小信頼度係数
@@ -3694,13 +3696,15 @@ function computeAllRatings() {
           }
         }
 
-        // 得点比率を取り入れたパフォーマンス値（格上相手の接戦負けで不当に下がらない設計）
-        const expA = 1.0 / (1.0 + Math.pow(10, (avgB - avgA) / 2.0));
+        // 期待勝率(div 2.0)と期待得点比率(div 5.0)を分離し、実態に即した評価を実施
+        const expWinA = 1.0 / (1.0 + Math.pow(10, (avgB - avgA) / RATING_WIN_EXP_DIV));
+        const expScoreA = 1.0 / (1.0 + Math.pow(10, (avgB - avgA) / RATING_SCORE_EXP_DIV));
+        const expPerfA = RATING_WIN_WEIGHT * expWinA + RATING_SCORE_WEIGHT * expScoreA;
         const totalPts = s1 + s2;
         const winValA = s1 > s2 ? 1.0 : (s1 < s2 ? 0.0 : 0.5);
         const scoreRatioA = totalPts > 0 ? (s1 / totalPts) : 0.5;
         const perfA = RATING_WIN_WEIGHT * winValA + RATING_SCORE_WEIGHT * scoreRatioA;
-        const baseDelta = ELO_K * RATING_DELTA_SCALE * (perfA - expA);
+        const baseDelta = ELO_K * RATING_DELTA_SCALE * (perfA - expPerfA);
 
         // 試合数ベースの信頼度係数で個別スケーリング＆小数点以下2桁丸め
         const cA1 = getPlayerConfidenceFactor(matchCount[a1] + 1);
