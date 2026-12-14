@@ -381,6 +381,19 @@
   .challenger-tag.lv1 { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.55); }
   .challenger-tag.lv2 { background: rgba(245, 158, 11, 0.22); color: #fde68a; border: 1px solid rgba(245, 158, 11, 0.65); }
   .challenger-tag.lv3 { background: linear-gradient(135deg, rgba(239, 68, 68, 0.35), rgba(217, 70, 239, 0.35)); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.75); }
+  .gk-tag { display: inline-block; font-size: 10.5px; font-weight: 900; padding: 1px 7px; border-radius: 5px; margin-left: 5px; vertical-align: middle; letter-spacing: 0.2px; }
+  .gk-tag.lv1 { background: rgba(250, 204, 21, 0.22); color: #fde047; border: 1px solid rgba(250, 204, 21, 0.65); }
+  .gk-tag.lv2 { background: rgba(249, 115, 22, 0.26); color: #fdba74; border: 1px solid rgba(249, 115, 22, 0.75); }
+  .gk-tag.lv3 { background: linear-gradient(135deg, rgba(234, 179, 8, 0.38), rgba(239, 68, 68, 0.42)); color: #fef08a; border: 1px solid rgba(251, 191, 36, 0.85); box-shadow: 0 0 8px rgba(251, 191, 36, 0.28); }
+  .attend-search-wrap { position: relative; display: flex; align-items: center; margin: 6px 0 8px; }
+  .attend-search-icon { position: absolute; left: 10px; font-size: 13px; color: var(--text-muted); pointer-events: none; line-height: 1; }
+  .attend-search-input { width: 100%; padding: 8px 34px 8px 32px !important; font-size: 13px !important; border-radius: 10px !important; background: var(--surface-2) !important; border: 1px solid var(--border) !important; color: var(--text) !important; }
+  .attend-search-input:focus { border-color: var(--accent) !important; outline: none; }
+  .attend-search-clear { position: absolute; right: 7px; width: 22px; height: 22px; border-radius: 999px; border: none; background: rgba(148, 163, 184, 0.25); color: var(--text); font-size: 14px; font-weight: 800; cursor: pointer; display: none; align-items: center; justify-content: center; line-height: 1; padding: 0; }
+  .attend-search-clear:hover { background: rgba(148, 163, 184, 0.45); }
+  .prov-badge { display: inline-block; font-size: 10px; font-weight: 800; color: #fbbf24; margin-left: 2px; vertical-align: baseline; }
+  .prov-divider-row { background: rgba(245, 158, 11, 0.1) !important; color: #fcd34d !important; font-size: 11px !important; font-weight: 800; text-align: left !important; padding: 6px 10px !important; border-top: 1px dashed rgba(245, 158, 11, 0.45); }
+  .prov-row td { opacity: 0.88; }
 
   .clear-btn { background: transparent; color: var(--text-muted); border: 1px solid var(--border); border-radius: 6px; padding: 3px 8px; font-size: 11px; cursor: pointer; }
   .team-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 9px; background: var(--surface-2); border: 1px solid transparent; margin-bottom: 5px; }
@@ -1571,6 +1584,11 @@
               </div>
             </div>
           </details>
+          <div class="attend-search-wrap">
+            <span class="attend-search-icon" aria-hidden="true">🔍</span>
+            <input type="text" id="inpAttendSearch" class="attend-search-input" placeholder="メンバー名・読み・所属で絞り込み..." autocomplete="off">
+            <button type="button" id="btnClearAttendSearch" class="attend-search-clear" title="検索をクリア" aria-label="検索をクリア">×</button>
+          </div>
           <div class="filter-pills" id="attendTeamFilterBar"></div>
           <div class="attend-grid" id="attendGrid"></div>
           <div class="note" id="playerCountHint" style="margin-bottom:0;"></div>
@@ -1869,6 +1887,7 @@
           <button class="pill-btn active" data-psort="winrate">勝率順</button>
           <button class="pill-btn rating-only" data-psort="rating">現在レート順</button>
           <button class="pill-btn" data-psort="diff">得失点差順</button>
+          <button class="pill-btn active" id="btnToggleProvisional" type="button" title="通算5戦未満の暫定レート(仮)選手の表示切替">暫定(仮)も表示</button>
         </div>
         <div class="table-wrap">
           <table>
@@ -1920,7 +1939,7 @@
                 <th>参加回</th>
                 <th>最長連勝</th>
                 <th>現在連勝</th>
-                <th>番狂わせ</th>
+                <th>Giant Killing</th>
                 <th class="rating-only">最高R</th>
               </tr>
             </thead>
@@ -2098,7 +2117,7 @@
       <summary><span>対戦表の共有（PNG画像・PDF・テキスト）</span></summary>
       <div class="acc-body">
         <label class="toggle-row">
-          <span>画像・テキストにチャレンジ演出を表示する</span>
+          <span>対戦表・画像に Challenge / Giant Killing 演出を表示する</span>
           <input type="checkbox" id="chkChallengeEffect" checked>
         </label>
         <div class="export-btn-grid-2">
@@ -2578,6 +2597,14 @@ const STORAGE_KEY_V3 = "badminton_allinone_v3";
 const COURTFLOW_STORAGE_KEY = "courtflow_v3";
 const DEFAULT_RATING = 5.0;
 const ELO_K = 0.16;
+// レート算出・信頼度・暫定判定の調整可能定数
+const RATING_WIN_WEIGHT = 0.35;          // 勝敗要素の重み (35%)
+const RATING_SCORE_WEIGHT = 0.65;        // 得点比率要素の重み (65%)
+const RATING_DELTA_SCALE = 1.8;          // 得点比率方式の変動スケール係数
+const RATING_CONFIDENCE_MATCHES = 10;    // 信頼度が最大(1.0)に達する通算試合数
+const RATING_CONFIDENCE_MIN = 0.25;      // 試合数が少ない選手の最小信頼度係数
+const RATING_PROVISIONAL_THRESHOLD = 5;  // 暫定レート(仮)扱いとする通算試合数未満の閾値
+const H2H_MIN_GAMES_FOR_BONUS = 2;       // 過去対戦履歴ボーナスを発動する最小対戦回数
 
 function todayStr() {
   const d = new Date();
@@ -2685,6 +2712,7 @@ let appState = {
 let statsScope = "current";
 let exportScope = "current";
 let playerSortBy = "winrate";
+let showProvisionalPlayers = true;
 let pairMinGames = 1;
 let selectedAffinityPlayer = "";
 let selectedChartPlayer = "";
@@ -2705,6 +2733,7 @@ let selectedVerifySearchPlayer = "";
 let selectedScoreSearchPlayer = "";
 let expandedCompletedRounds = new Set();
 let attendTeamFilter = "ALL";
+let attendSearchQuery = "";
 let draftFixedPairs = [];
 let draftRelations = [];
 let draftProtagonists = [];
@@ -3480,6 +3509,137 @@ function getInitialRating(name) {
   return (typeof v === "number" && !isNaN(v)) ? clampRating(v) : DEFAULT_RATING;
 }
 
+function getPlayerConfidenceFactor(cumulativeMatches) {
+  const n = Math.max(0, Number(cumulativeMatches) || 0);
+  return Math.max(RATING_CONFIDENCE_MIN, Math.min(1.0, n / RATING_CONFIDENCE_MATCHES));
+}
+
+function isProvisionalPlayer(name) {
+  return ((cachedRatings.matchCount && cachedRatings.matchCount[name]) || 0) < RATING_PROVISIONAL_THRESHOLD;
+}
+
+function provBadgeHtml(name) {
+  if (!isProvisionalPlayer(name)) return "";
+  const cnt = (cachedRatings.matchCount && cachedRatings.matchCount[name]) || 0;
+  return ` <span class="prov-badge" title="通算${cnt}戦（${RATING_PROVISIONAL_THRESHOLD}戦未満のため暫定レート）">(仮)</span>`;
+}
+
+function computeHistoryContextFromSessions(sessions) {
+  const sorted = [...(sessions || [])].sort((a, b) => {
+    const da = a.date || "0000-00-00", db = b.date || "0000-00-00";
+    if (da !== db) return da.localeCompare(db);
+    return (a.id || "").localeCompare(b.id || "");
+  });
+  const pairH2H = {};
+  const playerH2H = {};
+  const playerStreak = {};
+
+  const ensurePairH2H = (k1, k2) => {
+    if (!pairH2H[k1]) pairH2H[k1] = {};
+    if (!pairH2H[k1][k2]) pairH2H[k1][k2] = { games: 0, wins: 0, losses: 0, curLoseStreak: 0 };
+    return pairH2H[k1][k2];
+  };
+  const ensurePlayerH2H = (a, b) => {
+    if (!playerH2H[a]) playerH2H[a] = {};
+    if (!playerH2H[a][b]) playerH2H[a][b] = { games: 0, wins: 0, losses: 0, curLoseStreak: 0 };
+    return playerH2H[a][b];
+  };
+  const ensureStreak = (p) => {
+    if (!playerStreak[p]) playerStreak[p] = { games: 0, curWinStreak: 0, curLoseStreak: 0 };
+    return playerStreak[p];
+  };
+
+  sorted.forEach(sess => {
+    if (!sess || !Array.isArray(sess.schedule)) return;
+    if (sess.config && sess.config.mode === "number") return;
+    sess.schedule.forEach(item => {
+      (item.matches || []).forEach((m, idx) => {
+        const id = matchId(item.r, idx);
+        if (!isMatchValidOf(sess, id)) return;
+        const sc = getScoreOf(sess, id);
+        const s1 = Number(sc.s1), s2 = Number(sc.s2);
+        if (!Number.isFinite(s1) || !Number.isFinite(s2) || s1 === s2) return;
+        const w1 = s1 > s2;
+        const k1 = pairKey(m.p1[0], m.p1[1]), k2 = pairKey(m.p2[0], m.p2[1]);
+        const ph1 = ensurePairH2H(k1, k2), ph2 = ensurePairH2H(k2, k1);
+        ph1.games++; ph2.games++;
+        if (w1) {
+          ph1.wins++; ph1.curLoseStreak = 0;
+          ph2.losses++; ph2.curLoseStreak++;
+        } else {
+          ph2.wins++; ph2.curLoseStreak = 0;
+          ph1.losses++; ph1.curLoseStreak++;
+        }
+        m.p1.forEach(a => m.p2.forEach(b => {
+          const rA = ensurePlayerH2H(a, b), rB = ensurePlayerH2H(b, a);
+          rA.games++; rB.games++;
+          if (w1) {
+            rA.wins++; rA.curLoseStreak = 0;
+            rB.losses++; rB.curLoseStreak++;
+          } else {
+            rB.wins++; rB.curLoseStreak = 0;
+            rA.losses++; rA.curLoseStreak++;
+          }
+        }));
+        m.p1.forEach(p => {
+          const st = ensureStreak(p); st.games++;
+          if (w1) { st.curWinStreak++; st.curLoseStreak = 0; }
+          else { st.curLoseStreak++; st.curWinStreak = 0; }
+        });
+        m.p2.forEach(p => {
+          const st = ensureStreak(p); st.games++;
+          if (!w1) { st.curWinStreak++; st.curLoseStreak = 0; }
+          else { st.curLoseStreak++; st.curWinStreak = 0; }
+        });
+      });
+    });
+  });
+
+  return { pairH2H, playerH2H, playerStreak };
+}
+
+function getPairVsPairHistory(myPair, oppPair, ctx) {
+  if (!ctx) return { games: 0, wins: 0, losses: 0, curLoseStreak: 0, source: "none" };
+  const k1 = pairKey(myPair[0], myPair[1]), k2 = pairKey(oppPair[0], oppPair[1]);
+  const direct = ctx.pairH2H && ctx.pairH2H[k1] && ctx.pairH2H[k1][k2];
+  if (direct && direct.games >= H2H_MIN_GAMES_FOR_BONUS) {
+    return { ...direct, source: "pair" };
+  }
+  let games = 0, wins = 0, losses = 0, maxLoseStreak = 0;
+  myPair.forEach(a => oppPair.forEach(b => {
+    const rec = ctx.playerH2H && ctx.playerH2H[a] && ctx.playerH2H[a][b];
+    if (rec && rec.games > 0) {
+      games += rec.games;
+      wins += rec.wins;
+      losses += rec.losses;
+      if (rec.curLoseStreak > maxLoseStreak) maxLoseStreak = rec.curLoseStreak;
+    }
+  }));
+  // 4通りの組合せ合算のため、重複カウントを避けて実試合数相当に正規化（最大4ペアクロス）
+  const approxGames = Math.round(games / 2);
+  const approxWins = Math.round(wins / 2);
+  const approxLosses = Math.max(0, approxGames - approxWins);
+  return { games: approxGames, wins: approxWins, losses: approxLosses, curLoseStreak: maxLoseStreak, source: "player" };
+}
+
+function isOpponentPairHot(oppPair, ctx) {
+  if (!ctx || !ctx.playerStreak) return { hot: false, streakText: "" };
+  const sA = ctx.playerStreak[oppPair[0]] || { games: 0, curWinStreak: 0 };
+  const sB = ctx.playerStreak[oppPair[1]] || { games: 0, curWinStreak: 0 };
+  if (sA.games < H2H_MIN_GAMES_FOR_BONUS && sB.games < H2H_MIN_GAMES_FOR_BONUS) {
+    return { hot: false, streakText: "" };
+  }
+  if (sA.curWinStreak >= 3 || sB.curWinStreak >= 3) {
+    const topP = sA.curWinStreak >= sB.curWinStreak ? oppPair[0] : oppPair[1];
+    const topN = Math.max(sA.curWinStreak, sB.curWinStreak);
+    return { hot: true, streakText: `${topP}が${topN}連勝中` };
+  }
+  if (sA.curWinStreak >= 2 && sB.curWinStreak >= 2) {
+    return { hot: true, streakText: `相手ペア共に連勝中` };
+  }
+  return { hot: false, streakText: "" };
+}
+
 function computeAllRatings() {
   const sessions = getSessionsForScope("all");
   const sortedSessions = [...sessions].sort((a, b) => {
@@ -3491,7 +3651,7 @@ function computeAllRatings() {
   const peakRating = {}, minRating = {}, sessionSeries = {}, matchSeries = {}, upsetWinsBySess = {};
   const ensure = (p) => {
     if (ratings[p] === undefined) {
-      const ir = getInitialRating(p);
+      const ir = roundRating2(getInitialRating(p));
       ratings[p] = ir; matchCount[p] = 0; peakRating[p] = ir; minRating[p] = ir;
       sessionSeries[p] = [{ label: "初期", val: ir }];
       matchSeries[p] = [{ label: "初期", val: ir }];
@@ -3501,9 +3661,11 @@ function computeAllRatings() {
   Object.keys(appState.initialRatings).forEach(ensure);
   sortedSessions.forEach(sess => (sess.config.players || []).forEach(ensure));
 
+  const pastOnlySessions = (appState.history || []).filter(h => h.id !== cur().id);
+  const historyCtx = computeHistoryContextFromSessions(pastOnlySessions);
+
   sortedSessions.forEach(sess => {
     const isCurrentSess = (sess.id === cur().id);
-    const maxMovRef = (sess.config.matchPoints === 15) ? 10.0 : 15.0;
     const playedInSess = new Set();
     upsetWinsBySess[sess.id] = {};
     if (isCurrentSess) Object.keys(ratings).forEach(p => { curBefore[p] = ratings[p]; });
@@ -3514,30 +3676,42 @@ function computeAllRatings() {
         if (!isMatchValidOf(sess, id)) return;
         const sc = getScoreOf(sess, id);
         const s1 = Number(sc.s1), s2 = Number(sc.s2);
+        if (!Number.isFinite(s1) || !Number.isFinite(s2) || s1 < 0 || s2 < 0) return;
         const [a1, a2] = m.p1, [b1, b2] = m.p2;
         [a1, a2, b1, b2].forEach(ensure);
         if (isCurrentSess) [a1, a2, b1, b2].forEach(p => { if (curBefore[p] === undefined) curBefore[p] = ratings[p]; });
 
         const sumA = ratings[a1] + ratings[a2], sumB = ratings[b1] + ratings[b2];
-        const pairDiff = Math.abs(sumA - sumB);
-        if (pairDiff >= 1.5) {
-          if (sumA < sumB && s1 > s2) {
+        const avgA = sumA / 2.0, avgB = sumB / 2.0;
+        const avgDiff = Math.abs(avgA - avgB);
+        if (avgDiff >= 0.6) {
+          if (avgA < avgB && s1 > s2) {
             upsetWinsBySess[sess.id][a1] = (upsetWinsBySess[sess.id][a1] || 0) + 1;
             upsetWinsBySess[sess.id][a2] = (upsetWinsBySess[sess.id][a2] || 0) + 1;
-          } else if (sumB < sumA && s2 > s1) {
+          } else if (avgB < avgA && s2 > s1) {
             upsetWinsBySess[sess.id][b1] = (upsetWinsBySess[sess.id][b1] || 0) + 1;
             upsetWinsBySess[sess.id][b2] = (upsetWinsBySess[sess.id][b2] || 0) + 1;
           }
         }
 
-        const avgA = sumA / 2.0, avgB = sumB / 2.0;
+        // 得点比率を取り入れたパフォーマンス値（格上相手の接戦負けで不当に下がらない設計）
         const expA = 1.0 / (1.0 + Math.pow(10, (avgB - avgA) / 2.0));
-        const actA = s1 > s2 ? 1.0 : (s1 < s2 ? 0.0 : 0.5);
-        const movMult = 0.7 + 0.8 * Math.min(1.0, Math.abs(s1 - s2) / maxMovRef);
-        const delta = ELO_K * movMult * (actA - expA);
+        const totalPts = s1 + s2;
+        const winValA = s1 > s2 ? 1.0 : (s1 < s2 ? 0.0 : 0.5);
+        const scoreRatioA = totalPts > 0 ? (s1 / totalPts) : 0.5;
+        const perfA = RATING_WIN_WEIGHT * winValA + RATING_SCORE_WEIGHT * scoreRatioA;
+        const baseDelta = ELO_K * RATING_DELTA_SCALE * (perfA - expA);
 
-        ratings[a1] = clampRating(ratings[a1] + delta); ratings[a2] = clampRating(ratings[a2] + delta);
-        ratings[b1] = clampRating(ratings[b1] - delta); ratings[b2] = clampRating(ratings[b2] - delta);
+        // 試合数ベースの信頼度係数で個別スケーリング＆小数点以下2桁丸め
+        const cA1 = getPlayerConfidenceFactor(matchCount[a1] + 1);
+        const cA2 = getPlayerConfidenceFactor(matchCount[a2] + 1);
+        const cB1 = getPlayerConfidenceFactor(matchCount[b1] + 1);
+        const cB2 = getPlayerConfidenceFactor(matchCount[b2] + 1);
+
+        ratings[a1] = roundRating2(ratings[a1] + baseDelta * cA1);
+        ratings[a2] = roundRating2(ratings[a2] + baseDelta * cA2);
+        ratings[b1] = roundRating2(ratings[b1] - baseDelta * cB1);
+        ratings[b2] = roundRating2(ratings[b2] - baseDelta * cB2);
         [a1, a2, b1, b2].forEach(p => {
           matchCount[p]++;
           playedInSess.add(p);
@@ -3556,27 +3730,125 @@ function computeAllRatings() {
     if (isCurrentSess) {
       Object.keys(ratings).forEach(p => {
         curAfter[p] = ratings[p];
-        const b = curBefore[p] !== undefined ? curBefore[p] : getInitialRating(p);
-        curDelta[p] = ratings[p] - b;
+        const b = curBefore[p] !== undefined ? curBefore[p] : roundRating2(getInitialRating(p));
+        curDelta[p] = Math.round((ratings[p] - b) * 100) / 100;
       });
     }
   });
-  return { ratings, matchCount, curBefore, curAfter, curDelta, peakRating, minRating, sessionSeries, matchSeries, upsetWinsBySess };
+  return { ratings, matchCount, curBefore, curAfter, curDelta, peakRating, minRating, sessionSeries, matchSeries, upsetWinsBySess, historyCtx };
 }
 
-let cachedRatings = { ratings: {}, matchCount: {}, curBefore: {}, curAfter: {}, curDelta: {}, peakRating: {}, minRating: {}, sessionSeries: {}, matchSeries: {}, upsetWinsBySess: {} };
+let cachedRatings = { ratings: {}, matchCount: {}, curBefore: {}, curAfter: {}, curDelta: {}, peakRating: {}, minRating: {}, sessionSeries: {}, matchSeries: {}, upsetWinsBySess: {}, historyCtx: null };
 function refreshRatingsCache() { cachedRatings = computeAllRatings(); }
 
-function getChallengeInfo(p1, p2) {
+function getChallengeInfo(p1, p2, customCtx) {
   if (isCurNumberMode()) return null;
-  const r1 = (cachedRatings.ratings[p1[0]] ?? DEFAULT_RATING) + (cachedRatings.ratings[p1[1]] ?? DEFAULT_RATING);
-  const r2 = (cachedRatings.ratings[p2[0]] ?? DEFAULT_RATING) + (cachedRatings.ratings[p2[1]] ?? DEFAULT_RATING);
-  const diff = Math.abs(r1 - r2);
-  if (diff < 1.5) return null;
-  const side = r1 < r2 ? 1 : 2;
-  if (diff >= 4.5) return { side, level: 3, label: "GIANT KILLING", stars: "★★★", short: "GK★★★", diff };
-  if (diff >= 3.0) return { side, level: 2, label: "UPSET", stars: "★★", short: "UPSET★★", diff };
-  return { side, level: 1, label: "CHALLENGE", stars: "★", short: "CHALLENGE★", diff };
+  const ctx = customCtx !== undefined ? customCtx : cachedRatings.historyCtx;
+  const avg1 = ((cachedRatings.ratings[p1[0]] ?? DEFAULT_RATING) + (cachedRatings.ratings[p1[1]] ?? DEFAULT_RATING)) / 2.0;
+  const avg2 = ((cachedRatings.ratings[p2[0]] ?? DEFAULT_RATING) + (cachedRatings.ratings[p2[1]] ?? DEFAULT_RATING)) / 2.0;
+  const avgDiff = Math.abs(avg1 - avg2);
+
+  let side = 0;
+  if (avg1 < avg2) side = 1;
+  else if (avg2 < avg1) side = 2;
+  else {
+    // 同レート時は過去履歴で不利な側をチャレンジャー候補とする
+    const h1 = getPairVsPairHistory(p1, p2, ctx);
+    const h2 = getPairVsPairHistory(p2, p1, ctx);
+    if (h1.games >= H2H_MIN_GAMES_FOR_BONUS && (h1.wins === 0 || h1.curLoseStreak >= 2)) side = 1;
+    else if (h2.games >= H2H_MIN_GAMES_FOR_BONUS && (h2.wins === 0 || h2.curLoseStreak >= 2)) side = 2;
+    else return null;
+  }
+
+  let baseStars = 0;
+  if (avgDiff >= 2.0) baseStars = 3;
+  else if (avgDiff >= 1.2) baseStars = 2;
+  else if (avgDiff >= 0.6) baseStars = 1;
+
+  const myPair = side === 1 ? p1 : p2;
+  const oppPair = side === 1 ? p2 : p1;
+  const reasons = [];
+  if (baseStars > 0) reasons.push(`平均R差 ${avgDiff.toFixed(2)}`);
+
+  let bonusStars = 0;
+  const h2h = getPairVsPairHistory(myPair, oppPair, ctx);
+  if (h2h.games >= H2H_MIN_GAMES_FOR_BONUS) {
+    if (h2h.wins === 0) {
+      bonusStars += 1;
+      reasons.push(`過去未勝利(${h2h.wins}勝${h2h.losses}敗)`);
+    } else if (h2h.curLoseStreak >= 2) {
+      bonusStars += 1;
+      reasons.push(`対相手${h2h.curLoseStreak}連敗中`);
+    }
+  }
+  const oppHot = isOpponentPairHot(oppPair, ctx);
+  if (oppHot.hot) {
+    bonusStars += 1;
+    reasons.push(`相手好調(${oppHot.streakText})`);
+  }
+
+  const level = Math.min(3, baseStars + bonusStars);
+  if (level <= 0) return null;
+  const stars = "★".repeat(level);
+  return {
+    side,
+    level,
+    label: "Challenge",
+    stars,
+    short: `Challenge ★${level}`,
+    avgDiff,
+    diff: avgDiff * 2,
+    reasons,
+    tooltip: `Challenge ★${level}（${reasons.join(" / ")}）`
+  };
+}
+
+function getGiantKillingInfo(p1, p2, s1, s2, customCtx) {
+  if (isCurNumberMode()) return null;
+  const n1 = Number(s1), n2 = Number(s2);
+  if (!Number.isFinite(n1) || !Number.isFinite(n2) || n1 === n2) return null;
+  const ctx = customCtx !== undefined ? customCtx : cachedRatings.historyCtx;
+  const winSide = n1 > n2 ? 1 : 2;
+  const winPair = winSide === 1 ? p1 : p2;
+  const losePair = winSide === 1 ? p2 : p1;
+
+  const avgW = ((cachedRatings.ratings[winPair[0]] ?? DEFAULT_RATING) + (cachedRatings.ratings[winPair[1]] ?? DEFAULT_RATING)) / 2.0;
+  const avgL = ((cachedRatings.ratings[losePair[0]] ?? DEFAULT_RATING) + (cachedRatings.ratings[losePair[1]] ?? DEFAULT_RATING)) / 2.0;
+  const avgDiff = avgL - avgW; // 正なら勝者が格下
+
+  const h2h = getPairVsPairHistory(winPair, losePair, ctx);
+  const hasHist = h2h.games >= H2H_MIN_GAMES_FOR_BONUS;
+  const isFirstWinVsNemesis = hasHist && h2h.wins === 0;
+  const isWinVsLosingH2H = hasHist && h2h.losses > h2h.wins;
+
+  let level = 0;
+  const reasons = [];
+  if (avgDiff >= 2.0 || isFirstWinVsNemesis) {
+    level = 3;
+    if (avgDiff >= 2.0) reasons.push(`大幅格上撃破(平均R差+${avgDiff.toFixed(2)})`);
+    if (isFirstWinVsNemesis) reasons.push(`過去未勝利の天敵(0勝${h2h.losses}敗)から初勝利`);
+  } else if (avgDiff >= 1.2 || isWinVsLosingH2H) {
+    level = 2;
+    if (avgDiff >= 1.2) reasons.push(`明確な格上撃破(平均R差+${avgDiff.toFixed(2)})`);
+    if (isWinVsLosingH2H) reasons.push(`過去負け越し相手(${h2h.wins}勝${h2h.losses}敗)を撃破`);
+  } else if (avgDiff >= 0.6) {
+    level = 1;
+    reasons.push(`格上撃破(平均R差+${avgDiff.toFixed(2)})`);
+  }
+
+  if (level <= 0) return null;
+  const stars = "★".repeat(level);
+  return {
+    side: winSide,
+    level,
+    label: "Giant Killing",
+    stars,
+    short: `🏆 Giant Killing ★${level}`,
+    avgDiff,
+    diff: avgDiff * 2,
+    reasons,
+    tooltip: `🏆 Giant Killing ★${level}（${reasons.join(" / ")}）`
+  };
 }
 
 // ==========================================
@@ -4592,8 +4864,17 @@ function createMatchCard(r, cIdx, m) {
 
   const r1 = (cachedRatings.ratings[m.p1[0]] ?? DEFAULT_RATING) + (cachedRatings.ratings[m.p1[1]] ?? DEFAULT_RATING);
   const r2 = (cachedRatings.ratings[m.p2[0]] ?? DEFAULT_RATING) + (cachedRatings.ratings[m.p2[1]] ?? DEFAULT_RATING);
-  const ch = appState.showChallenge ? getChallengeInfo(m.p1, m.p2) : null;
-  const chHtml = (s) => (ch && ch.side === s) ? `<span class="challenger-tag lv${ch.level}">${ch.label} ${ch.stars}</span>` : "";
+  const ch = (!valid && appState.showChallenge) ? getChallengeInfo(m.p1, m.p2) : null;
+  const gk = (valid && appState.showChallenge) ? getGiantKillingInfo(m.p1, m.p2, n1, n2) : null;
+  const chHtml = (s) => {
+    if (gk && gk.side === s) {
+      return `<span class="gk-tag lv${gk.level}" title="${escapeHtmlMini(gk.tooltip)}">🏆 Giant Killing ★${gk.level}</span>`;
+    }
+    if (ch && ch.side === s) {
+      return `<span class="challenger-tag lv${ch.level}" title="${escapeHtmlMini(ch.tooltip)}">Challenge ${ch.stars}</span>`;
+    }
+    return "";
+  };
   const tag1 = isTeam ? '<span class="team-tag red">紅組</span>' : '';
   const tag2 = isTeam ? '<span class="team-tag white">白組</span>' : '';
 
@@ -5359,7 +5640,7 @@ function renderMasterAndAttendees() {
       </td>
       <td><input type="text" class="team-input-sm" value="${aff}" placeholder="所属" data-teamof="${p}"></td>
       <td class="rating-only"><input type="number" class="rating-input" min="1" max="10" step="0.01" value="${initR.toFixed(2)}" data-initr="${p}"></td>
-      <td class="rate-val rating-only">${curR.toFixed(2)}</td>
+      <td class="rate-val rating-only">${curR.toFixed(2)}${provBadgeHtml(p)}</td>
       <td>
         <button class="btn-rename-sm" data-ren="${p}">改名</button>
         <button class="btn-del-pair" data-delm="${p}">×</button>
@@ -5419,18 +5700,35 @@ function renderMasterAndAttendees() {
     });
   }
 
+  const attendSearchEl = document.getElementById("inpAttendSearch");
+  const attendClearBtn = document.getElementById("btnClearAttendSearch");
+  const rawAttendQ = attendSearchEl ? attendSearchEl.value : attendSearchQuery;
+  attendSearchQuery = rawAttendQ;
+  if (attendClearBtn) attendClearBtn.style.display = rawAttendQ ? "flex" : "none";
+  const normAttendQ = normalizeSearchText(rawAttendQ);
+
   const selSet = new Set(appState.selectedAttendees), grid = document.getElementById("attendGrid");
   grid.innerHTML = "";
-  [...master]
+  const filteredAttendees = [...master]
     .filter(p => attendTeamFilter === "ALL" || (appState.memberTeams[p] || "").trim() === attendTeamFilter)
-    .sort((a, b) => (cachedRatings.ratings[b] ?? DEFAULT_RATING) - (cachedRatings.ratings[a] ?? DEFAULT_RATING))
-    .forEach(p => {
+    .filter(p => {
+      if (!normAttendQ) return true;
+      return normalizeSearchText(p).includes(normAttendQ) ||
+        normalizeSearchText(appState.memberReadings[p] || "").includes(normAttendQ) ||
+        normalizeSearchText(appState.memberTeams[p] || "").includes(normAttendQ);
+    })
+    .sort((a, b) => (cachedRatings.ratings[b] ?? DEFAULT_RATING) - (cachedRatings.ratings[a] ?? DEFAULT_RATING));
+
+  if (filteredAttendees.length === 0) {
+    grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:var(--text-muted);font-size:12px;padding:12px 6px;">該当するメンバーが見つかりません</div>`;
+  } else {
+    filteredAttendees.forEach(p => {
       const isSel = selSet.has(p), aff = appState.memberTeams[p] || "", g = appState.memberGenders[p] || "";
       const gBadge = g === "M" ? '<span class="gender-badge m">男</span>' : (g === "F" ? '<span class="gender-badge f">女</span>' : '');
       const chip = document.createElement("div"); chip.className = "attend-chip" + (isSel ? " selected" : "");
       chip.innerHTML = `
         <div class="chip-top"><span class="chip-name">${gBadge}${p}</span><span class="chip-check">${isSel ? "✓" : "＋"}</span></div>
-        <div class="chip-meta"><span class="chip-rate rating-only">R ${(cachedRatings.ratings[p] ?? DEFAULT_RATING).toFixed(2)}</span><span class="chip-team">${aff}</span></div>`;
+        <div class="chip-meta"><span class="chip-rate rating-only">R ${(cachedRatings.ratings[p] ?? DEFAULT_RATING).toFixed(2)}${provBadgeHtml(p)}</span><span class="chip-team">${aff}</span></div>`;
       chip.onclick = () => {
         if (selSet.has(p)) appState.selectedAttendees = appState.selectedAttendees.filter(x => x !== p);
         else appState.selectedAttendees.push(p);
@@ -5438,6 +5736,7 @@ function renderMasterAndAttendees() {
       };
       grid.appendChild(chip);
     });
+  }
 
   const activeCount = appState.selectedAttendees.filter(p => master.includes(p)).length;
   document.getElementById("attendCountBadge").textContent = `${activeCount}名選択中`;
@@ -5910,7 +6209,32 @@ document.getElementById("inpCfJsonFile").onchange = (e) => {
   };
   r.readAsText(f); e.target.value = "";
 };
+function normalizeSearchText(str) {
+  return String(str || "")
+    .normalize("NFKC")
+    .replace(/[\u30a1-\u30f6]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60))
+    .toLowerCase()
+    .trim();
+}
 document.getElementById("inpMasterSearch").addEventListener("input", () => renderMasterAndAttendees());
+const inpAttendSearchEl = document.getElementById("inpAttendSearch");
+const btnClearAttendSearchEl = document.getElementById("btnClearAttendSearch");
+if (inpAttendSearchEl) {
+  inpAttendSearchEl.addEventListener("input", () => {
+    attendSearchQuery = inpAttendSearchEl.value;
+    renderMasterAndAttendees();
+  });
+}
+if (btnClearAttendSearchEl) {
+  btnClearAttendSearchEl.addEventListener("click", () => {
+    attendSearchQuery = "";
+    if (inpAttendSearchEl) {
+      inpAttendSearchEl.value = "";
+      inpAttendSearchEl.focus();
+    }
+    renderMasterAndAttendees();
+  });
+}
 
 document.getElementById("btnAddMember").onclick = () => {
   const name = document.getElementById("inpNewMemberName").value.trim();
@@ -6283,6 +6607,10 @@ function getUnsavedCheckInfo(mode = "switch") {
 
   if (mode === "generatePlanned") return null;
 
+  // 対戦表もスコアも空の初期ドラフト状態は未保存とみなさない（不要な保存確認ダイアログ防止）
+  const hasSchedule = Array.isArray(c.schedule) && c.schedule.length > 0;
+  if (!hasSchedule && !hasScores) return null;
+
   const isDefaultUnmodified = c.id === "sess_default_15r" && !inHist && !inPlan;
   if (!isDefaultUnmodified) {
     if (!inHist && !inPlan) {
@@ -6487,14 +6815,78 @@ function openSessionIntoCurrent(sess, toastMsg) {
 }
 
 function startCreateForDate(dateStr) {
-  const setupBtn = document.querySelector('.tab-btn[data-tab="setup"]');
-  if (setupBtn) setupBtn.click();
-  const dInp = document.getElementById("inpDate");
-  const tInp = document.getElementById("inpTitle");
-  if (dInp) dInp.value = dateStr;
-  if (tInp) tInp.value = formatDateSlash(dateStr);
-  window.scrollTo({ top: 0, behavior: "smooth" });
-  showToast(`📅 ${dateStr} の組み合わせ設定に切り替えました`);
+  requestUnsavedAction("switch", () => {
+    const cleanCourts = (appState.current && appState.current.config && Array.isArray(appState.current.config.courts) && appState.current.config.courts.length)
+      ? [...appState.current.config.courts] : ["Aコート", "Bコート"];
+
+    // 作業状態（スコア・対戦表・一時設定・選択状態・未保存フラグ）を完全リセット
+    draftFixedPairs = [];
+    draftRelations = [];
+    draftProtagonists = [];
+    draftReservedMatches = [];
+    expandedCompletedRounds.clear();
+    selectedGenMode = "random";
+    selectedTeamSubMode = "balance";
+    selectedGenderRule = "none";
+    selectedOptPreset = "balance";
+    selectedDeuceRule = "deuce";
+    selectedSetupPts = 21;
+    selectedProgressivePairing = false;
+    selectedAvoidDupPair = false;
+    appState.selectedAttendees = [];
+    appState.draftTeams = { red: [], white: [] };
+    attendSearchQuery = "";
+    const aSearch = document.getElementById("inpAttendSearch");
+    if (aSearch) aSearch.value = "";
+
+    appState.current = {
+      id: genId(),
+      date: dateStr,
+      isFreshDraft: true,
+      config: {
+        title: formatDateSlash(dateStr),
+        players: [],
+        rounds: 15,
+        courts: cleanCourts,
+        fixedPairs: [],
+        relations: [],
+        protagonists: [],
+        reservedMatches: [],
+        mode: "random",
+        teamSubMode: "balance",
+        genderRule: "none",
+        optPreset: "balance",
+        deuceRule: "deuce",
+        teams: { red: [], white: [] },
+        matchPoints: 21,
+        progressivePairing: false,
+        avoidDupPair: false
+      },
+      schedule: [],
+      scores: {},
+      geminiAnalysis: null,
+      uiSettings: normalizeUiSettings(null, appState)
+    };
+
+    calSelectedDate = dateStr;
+    const parts = String(dateStr || "").split("-");
+    if (parts.length === 3) {
+      calViewYear = parseInt(parts[0], 10) || calViewYear;
+      calViewMonth = (parseInt(parts[1], 10) - 1);
+    }
+
+    saveState();
+    renderAll();
+
+    const setupBtn = document.querySelector('.tab-btn[data-tab="setup"]');
+    if (setupBtn) setupBtn.click();
+    const dInp = document.getElementById("inpDate");
+    const tInp = document.getElementById("inpTitle");
+    if (dInp) dInp.value = dateStr;
+    if (tInp) tInp.value = formatDateSlash(dateStr);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    showToast(`📅 ${dateStr} の新規開催を初期化しました`);
+  });
 }
 
 function applyCurrentSessionDate(newDate, { syncTitle = true, syncCal = true, rerender = true } = {}) {
@@ -7268,13 +7660,26 @@ function renderStats() {
     if (playerSortBy === "diff") return dB !== dA ? dB - dA : rB - rA;
     return rB !== rA ? rB - rA : (dB !== dA ? dB - dA : rtB - rtA);
   });
-  document.getElementById("playerStatsBody").innerHTML = pList.length === 0 ? `<tr><td colspan="7" style="color:var(--text-muted);padding:16px;">データがありません</td></tr>`
-    : pList.map((p, i) => {
-        const diff = p.pf - p.pa, curR = cachedRatings.ratings[p.name] ?? getInitialRating(p.name);
-        const rD = statsScope === "current" ? (cachedRatings.curDelta[p.name] ?? 0) : (curR - getInitialRating(p.name));
-        const rDStr = Math.abs(rD) < 0.005 ? "" : (rD > 0 ? ` <span class="pos" style="font-size:11px;">(+${rD.toFixed(2)})</span>` : ` <span class="neg" style="font-size:11px;">(${rD.toFixed(2)})</span>`);
-        return `<tr><td>${i + 1}</td><td class="left"><strong>${p.name}</strong></td><td class="rate-val rating-only">${curR.toFixed(2)}${rDStr}</td><td>${p.games}</td><td>${p.wins}-${p.losses}</td><td>${p.games ? Math.round((p.wins / p.games) * 100) + "%" : "-"}</td><td class="${diff > 0 ? 'pos' : (diff < 0 ? 'neg' : '')}">${p.games ? (diff > 0 ? `+${diff}` : diff) : "-"}</td></tr>`;
-      }).join("");
+  const officialList = pList.filter(p => !isProvisionalPlayer(p.name));
+  const provisionalList = pList.filter(p => isProvisionalPlayer(p.name));
+  const buildPlayerRow = (p, rankLabel, isProv) => {
+    const diff = p.pf - p.pa, curR = cachedRatings.ratings[p.name] ?? getInitialRating(p.name);
+    const rD = statsScope === "current" ? (cachedRatings.curDelta[p.name] ?? 0) : (curR - getInitialRating(p.name));
+    const rDStr = Math.abs(rD) < 0.005 ? "" : (rD > 0 ? ` <span class="pos" style="font-size:11px;">(+${rD.toFixed(2)})</span>` : ` <span class="neg" style="font-size:11px;">(${rD.toFixed(2)})</span>`);
+    const pBadge = isProv ? provBadgeHtml(p.name) : "";
+    return `<tr class="${isProv ? 'prov-row' : ''}"><td>${rankLabel}</td><td class="left"><strong>${p.name}</strong></td><td class="rate-val rating-only">${curR.toFixed(2)}${pBadge}${rDStr}</td><td>${p.games}</td><td>${p.wins}-${p.losses}</td><td>${p.games ? Math.round((p.wins / p.games) * 100) + "%" : "-"}</td><td class="${diff > 0 ? 'pos' : (diff < 0 ? 'neg' : '')}">${p.games ? (diff > 0 ? `+${diff}` : diff) : "-"}</td></tr>`;
+  };
+  let statsRowsHtml = "";
+  if (pList.length === 0 || (officialList.length === 0 && !showProvisionalPlayers)) {
+    statsRowsHtml = `<tr><td colspan="7" style="color:var(--text-muted);padding:16px;">データがありません</td></tr>`;
+  } else {
+    statsRowsHtml += officialList.map((p, i) => buildPlayerRow(p, i + 1, false)).join("");
+    if (showProvisionalPlayers && provisionalList.length > 0) {
+      statsRowsHtml += `<tr><td colspan="7" class="prov-divider-row">暫定レート（通算${RATING_PROVISIONAL_THRESHOLD}戦未満・参考表示）</td></tr>`;
+      statsRowsHtml += provisionalList.map(p => buildPlayerRow(p, '<span class="prov-badge">仮</span>', true)).join("");
+    }
+  }
+  document.getElementById("playerStatsBody").innerHTML = statsRowsHtml;
 
   const allNames = Object.keys(pMap).sort();
   const pfSel = document.getElementById("selPairPlayerFilter");
@@ -7416,9 +7821,9 @@ function generatePlayerCardImage(playerName) {
   const kpis = [
     { lbl: "通算成績（勝率）", val: `${st.wins}勝 ${st.losses}敗 (${winRate}%)`, col: "#0284c7", bg: "#f0f9ff" },
     { lbl: "得失点差（総得点/失点）", val: `${diff >= 0 ? "+" : ""}${diff}点 (${st.pf}/${st.pa})`, col: diff >= 0 ? "#059669" : "#dc2626", bg: diff >= 0 ? "#ecfdf5" : "#fef2f2" },
-    { lbl: "最長連勝 / 番狂わせ", val: `${rec.maxStreak}連勝 / ${rec.upsets}回`, col: "#d97706", bg: "#fffbeb" },
+    { lbl: "最長連勝 / Giant Killing", val: `${rec.maxStreak}連勝 / ${rec.upsets}回`, col: "#d97706", bg: "#fffbeb" },
     showRate
-      ? { lbl: "現在レート（最高R）", val: `${curR.toFixed(2)}（最高 ${peakR.toFixed(2)}）`, col: "#7c3aed", bg: "#f5f3ff" }
+      ? { lbl: "現在レート（最高R）", val: `${curR.toFixed(2)}${isProvisionalPlayer(playerName) ? "(仮)" : ""}（最高 ${peakR.toFixed(2)}）`, col: "#7c3aed", bg: "#f5f3ff" }
       : { lbl: "平均得点 / 試合", val: `${(st.pf / st.games).toFixed(1)}点（全${st.games}戦）`, col: "#0f766e", bg: "#f0fdfa" }
   ];
   const gap = 18, kW = (contentW - gap) / 2, kH = 112;
@@ -7503,7 +7908,7 @@ document.getElementById("btnCopyPlayerStatsText").onclick = async () => {
     `【個人戦績カルテ】${data.name}（${scopeLabel}）`,
     `■ 成績：${st.wins}勝${st.losses}敗（勝率 ${wr}% / 得失点差 ${d >= 0 ? "+" : ""}${d}）`,
     ...(!appState.hideRatings ? [`■ レート：現在 ${curR.toFixed(2)}（最高 ${peakR.toFixed(2)}）`] : []),
-    `■ 記録：最長 ${rec.maxStreak}連勝 ／ 番狂わせ ${rec.upsets}回`,
+    `■ 記録：最長 ${rec.maxStreak}連勝 ／ Giant Killing ${rec.upsets}回`,
     `■ ベストパートナー`,
     ...(partners.length ? fmtRel(partners) : ["  データなし"]),
     `■ 得意な対戦相手`,
@@ -7834,7 +8239,7 @@ function renderRecordsAndStreaks(sessions, pMap) {
   hiEl.innerHTML = `
     <div class="stat-pill"><div class="lbl">🔥 最多連勝記録</div><div class="val" style="color:var(--gold);">${topStreak.name}（${topStreak.maxStreak}連勝）</div></div>
     <div class="stat-pill"><div class="lbl">🏆 最多勝利数</div><div class="val">${topWins.name}（${topWins.wins}勝）</div></div>
-    <div class="stat-pill"><div class="lbl">⚡ 番狂わせ勝利</div><div class="val" style="color:var(--accent);">${topUpset.upsets > 0 ? `${topUpset.name}（${topUpset.upsets}回）` : "記録なし"}</div></div>
+    <div class="stat-pill"><div class="lbl">🏆 Giant Killing 勝利</div><div class="val" style="color:var(--accent);">${topUpset.upsets > 0 ? `${topUpset.name}（${topUpset.upsets}回）` : "記録なし"}</div></div>
     <div class="stat-pill"><div class="lbl">${statsScope === "all" ? "📅 最多参加回数" : "📈 最高到達レート"}</div><div class="val">${statsScope === "all" ? `${topAttend.name}（${topAttend.sessions}回）` : `<span class="rating-only">${topPeak.name}（${(cachedRatings.peakRating?.[topPeak.name] ?? DEFAULT_RATING).toFixed(2)}）</span>`}</div></div>`;
 
   list.sort((a, b) => b.maxStreak - a.maxStreak || b.curStreak - a.curStreak || b.upsets - a.upsets || b.sessions - a.sessions);
@@ -7852,7 +8257,16 @@ function renderRecordsAndStreaks(sessions, pMap) {
 }
 
 document.querySelectorAll("[data-scope]").forEach(b => { b.onclick = () => { document.querySelectorAll("[data-scope]").forEach(x => x.classList.remove("active")); b.classList.add("active"); statsScope = b.dataset.scope; renderStats(); }; });
-document.querySelectorAll("#playerSortFilter .pill-btn").forEach(b => { b.onclick = () => { document.querySelectorAll("#playerSortFilter .pill-btn").forEach(x => x.classList.remove("active")); b.classList.add("active"); playerSortBy = b.dataset.psort; renderStats(); }; });
+document.querySelectorAll("#playerSortFilter .pill-btn[data-psort]").forEach(b => { b.onclick = () => { document.querySelectorAll("#playerSortFilter .pill-btn[data-psort]").forEach(x => x.classList.remove("active")); b.classList.add("active"); playerSortBy = b.dataset.psort; renderStats(); }; });
+const btnToggleProvEl = document.getElementById("btnToggleProvisional");
+if (btnToggleProvEl) {
+  btnToggleProvEl.onclick = () => {
+    showProvisionalPlayers = !showProvisionalPlayers;
+    btnToggleProvEl.classList.toggle("active", showProvisionalPlayers);
+    btnToggleProvEl.textContent = showProvisionalPlayers ? "暫定(仮)も表示" : "暫定(仮)を非表示";
+    renderStats();
+  };
+}
 document.querySelectorAll("#pairMinFilter .pill-btn").forEach(b => { b.onclick = () => { document.querySelectorAll("#pairMinFilter .pill-btn").forEach(x => x.classList.remove("active")); b.classList.add("active"); pairMinGames = parseInt(b.dataset.min, 10) || 1; renderStats(); }; });
 document.getElementById("selAffinityPlayer").onchange = (e) => { selectedAffinityPlayer = e.target.value; renderStats(); };
 
@@ -8866,10 +9280,14 @@ function generateScheduleImage() {
     ctx.fillText(`R${item.r}`, tX + colRoundW / 2, curY + rH / 2);
 
     const placedCols = new Set();
-    item.matches.forEach(m => {
+    item.matches.forEach((m, mIdx) => {
       const cIdx = courts.indexOf(m.court); if (cIdx < 0) return; placedCols.add(cIdx);
       const cellX = colXs[1 + cIdx], cx = cellX + colCourtW / 2;
-      const ch = showCh ? getChallengeInfo(m.p1, m.p2) : null;
+      const mid = matchId(item.r, mIdx);
+      const mValid = isMatchValidOf(cur(), mid);
+      const mSc = mValid ? getScoreOf(cur(), mid) : null;
+      const gkImg = (showCh && mValid && mSc) ? getGiantKillingInfo(m.p1, m.p2, mSc.s1, mSc.s2) : null;
+      const ch = (showCh && !mValid) ? getChallengeInfo(m.p1, m.p2) : (gkImg ? { ...gkImg, label: "🏆 Giant Killing" } : null);
 
       if (isTeam) {
         // 2-row color-coded Red vs White bands
@@ -9165,11 +9583,10 @@ function buildGeminiStoryInsights(targetSess) {
       closeMatchTopics.push(`・[${id}] R${item.r} ${m.court}（${kind}）：${winners.join("・")} が ${losers.join("・")} を ${winSc}-${loseSc} で撃破`);
     }
 
-    // 番狂わせ（レート差1.5以上）
-    const sumW = getMatchR(winners[0]) + getMatchR(winners[1]);
-    const sumL = getMatchR(losers[0]) + getMatchR(losers[1]);
-    if (sumL - sumW >= 1.5) {
-      upsetTopics.push(`・[${id}] R${item.r} ${m.court}（番狂わせ / R差${(sumL - sumW).toFixed(2)}）：${winners.join("・")} が格上 ${losers.join("・")} を ${winSc}-${loseSc} で下克上！`);
+    // Giant Killing（平均レート差0.6以上または過去履歴条件）
+    const gkTopic = getGiantKillingInfo(m.p1, m.p2, s1, s2);
+    if (gkTopic) {
+      upsetTopics.push(`・[${id}] R${item.r} ${m.court}（${gkTopic.short} / ${gkTopic.reasons.join("・")}）：${winners.join("・")} が ${losers.join("・")} を ${winSc}-${loseSc} で撃破！`);
     }
 
     // 過去対戦相性（リベンジ・得意相手）
@@ -9225,7 +9642,7 @@ function buildGeminiStoryInsights(targetSess) {
     if (nemesisDomTopics.length) { out.push("▼ 得意相手への快勝・相性優位"); out.push(...nemesisDomTopics.slice(0, 4)); }
     if (ironPairs.length) { out.push("▼ 鉄板ペアの活躍"); out.push(...ironPairs.slice(0, 4)); }
     if (debutPairs.length) { out.push("▼ 初結成ペアの好成績"); out.push(...debutPairs.slice(0, 4)); }
-    if (upsetTopics.length) { out.push("▼ 番狂わせ（下克上）"); out.push(...upsetTopics.slice(0, 5)); }
+    if (upsetTopics.length) { out.push("▼ Giant Killing（格上撃破）"); out.push(...upsetTopics.slice(0, 5)); }
     if (closeMatchTopics.length) { out.push("▼ デュース・2点差以内の激戦"); out.push(...closeMatchTopics.slice(0, 6)); }
     if (streakTopics.length || peakTopics.length) {
       out.push("▼ 連勝記録・自己最高レート更新");
