@@ -1679,7 +1679,7 @@
           <p class="note">「改名」ボタンで過去履歴・レートごと一括リネームできます。人数制限はありません。</p>
           <div style="background:rgba(14,165,233,0.12);border:1px solid rgba(56,189,248,0.45);border-radius:10px;padding:10px;margin-bottom:10px;">
             <div style="font-size:12px;font-weight:800;color:#7dd3fc;margin-bottom:4px;">🔄 CourtFlow メンバーマスター双方向同期</div>
-            <p class="note" style="margin-bottom:8px;">CourtFlowの実力(1〜10)・性別・読み（音声用）を双方向同期します。MatchFlowのレートは四捨五入して整数(1〜10)でCourtFlowへ反映されます。</p>
+            <p class="note" style="margin-bottom:8px;">CourtFlowのレート（小数点以下2桁）・性別・読み（音声用）を双方向同期します（片側のみ存在するメンバーは削除せず保護・非破壊マージ）。</p>
             <div class="btn-row" style="margin-bottom:0;">
               <button class="action-btn btn-primary btn-small" id="btnCfPull">CourtFlowから取込</button>
               <button class="action-btn btn-teal btn-small" id="btnCfPush">CourtFlowへ反映</button>
@@ -1699,7 +1699,7 @@
               <option value="M">男</option>
               <option value="F">女</option>
             </select>
-            <input type="number" id="inpNewMemberRate" min="1" max="10" step="0.1" value="5.0" placeholder="R">
+            <input type="number" id="inpNewMemberRate" min="1" max="10" step="0.01" value="5.00" placeholder="R">
             <button class="action-btn btn-primary btn-small" id="btnAddMember" style="height:38px;">登録</button>
           </div>
           <div class="btn-row">
@@ -5358,7 +5358,7 @@ function renderMasterAndAttendees() {
         </select>
       </td>
       <td><input type="text" class="team-input-sm" value="${aff}" placeholder="所属" data-teamof="${p}"></td>
-      <td class="rating-only"><input type="number" class="rating-input" min="1" max="10" step="0.1" value="${initR.toFixed(1)}" data-initr="${p}"></td>
+      <td class="rating-only"><input type="number" class="rating-input" min="1" max="10" step="0.01" value="${initR.toFixed(2)}" data-initr="${p}"></td>
       <td class="rate-val rating-only">${curR.toFixed(2)}</td>
       <td>
         <button class="btn-rename-sm" data-ren="${p}">改名</button>
@@ -5384,7 +5384,7 @@ function renderMasterAndAttendees() {
       saveState(); renderMasterAndAttendees(); renderTeamSetupUI();
     };
     tr.querySelector(`[data-initr="${p}"]`).onchange = (e) => {
-      appState.initialRatings[p] = Math.round(clampRating(parseFloat(e.target.value) || DEFAULT_RATING) * 10) / 10;
+      appState.initialRatings[p] = roundRating2(parseFloat(e.target.value) || DEFAULT_RATING);
       touchMemberUpdatedAt(p, ["skill"]);
       saveState(); refreshRatingsCache(); renderMasterAndAttendees(); renderRounds(); renderVerifySummary(); renderStats();
     };
@@ -5457,10 +5457,14 @@ function updatePlayerHint() {
 // ==========================================
 let lastCfSyncReport = null;
 
+function roundRating2(val) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return DEFAULT_RATING;
+  return Math.round(clampRating(n) * 100) / 100;
+}
+
 function clampSkill10(val) {
-  const n = Math.round(Number(val));
-  if (isNaN(n)) return 5;
-  return Math.max(1, Math.min(10, n));
+  return roundRating2(val);
 }
 
 function extractCfMemberTs(m, field) {
@@ -5664,15 +5668,18 @@ function importFromCourtFlowData(cfState) {
         }
       }
 
-      // Skill / Rating LWW (with decimal rating protection)
+      // Skill / Rating LWW (2-decimal lossless, Elo-delta aware)
       if (cfSkill !== null) {
-        const curMfRating = cachedRatings.ratings[exName] ?? getInitialRating(exName);
+        const curInitR = roundRating2(getInitialRating(exName));
+        const curMfRating = roundRating2(cachedRatings.ratings[exName] ?? curInitR);
         const mfSkillTs = getMemberMetaTs(exName, "skill");
-        if (cfSkillTs > mfSkillTs && Math.round(curMfRating) !== cfSkill) {
-          appState.initialRatings[exName] = clampRating(cfSkill);
+        const ratingDiff = Math.abs(curMfRating - cfSkill) >= 0.005;
+        if (ratingDiff && cfSkillTs > mfSkillTs) {
+          const eloDelta = curMfRating - curInitR;
+          appState.initialRatings[exName] = roundRating2(cfSkill - eloDelta);
           touchMemberUpdatedAt(exName, ["skill"], cfSkillTs);
           skillUpdated++; memberChanged = true;
-        } else if (Math.round(curMfRating) !== cfSkill && mfSkillTs >= cfSkillTs) {
+        } else if (ratingDiff && mfSkillTs >= cfSkillTs) {
           skippedMfNewer++;
         }
       }
@@ -5686,7 +5693,7 @@ function importFromCourtFlowData(cfState) {
         appState.memberReadings[name] = cfReading;
         readingUpdated++;
       }
-      appState.initialRatings[name] = clampRating(cfSkill !== null ? cfSkill : DEFAULT_RATING);
+      appState.initialRatings[name] = roundRating2(cfSkill !== null ? cfSkill : DEFAULT_RATING);
       const initTs = cfBaseTs || Date.now();
       appState.memberUpdatedAt[name] = {
         updatedAt: initTs,
@@ -5761,7 +5768,7 @@ function pushToCourtFlowData(cfState) {
     const name = String(rawName || "").trim();
     if (!name) return;
     const curR = cachedRatings.ratings[name] ?? getInitialRating(name);
-    const skillInt = clampSkill10(curR);
+    const skillVal = roundRating2(curR);
     const mfGender = appState.memberGenders[name] === "F" ? "F" : (appState.memberGenders[name] === "M" ? "M" : "");
     const mfReading = (appState.memberReadings && typeof appState.memberReadings[name] === "string")
       ? appState.memberReadings[name].trim() : "";
@@ -5806,12 +5813,17 @@ function pushToCourtFlowData(cfState) {
         ex.reading = "";
       }
 
-      // Skill LWW
+      // Skill LWW (2-decimal lossless, epsilon >= 0.005)
       const cfSkillValid = (ex.skill !== undefined && ex.skill !== null && ex.skill !== "" && !isNaN(Number(ex.skill)));
-      const cfSkill = cfSkillValid ? clampSkill10(ex.skill) : null;
+      const cfSkill = cfSkillValid ? roundRating2(ex.skill) : null;
       const cfSkillTs = extractCfMemberTs(ex, "skill");
-      if (cfSkill === null || cfSkill === skillInt || mfSkillTs >= cfSkillTs) {
-        if (cfSkill !== skillInt) { ex.skill = skillInt; skillSynced++; changed = true; }
+      const skillDiffers = cfSkill === null || Math.abs(cfSkill - skillVal) >= 0.005;
+      if (!skillDiffers) {
+        ex.skill = skillVal;
+      } else if (cfSkill === null || mfSkillTs >= cfSkillTs) {
+        ex.skill = skillVal;
+        skillSynced++;
+        changed = true;
         ex.fieldUpdatedAt.skill = Math.max(mfSkillTs, cfSkillTs, now);
       } else {
         skippedCfNewer++;
@@ -5834,7 +5846,7 @@ function pushToCourtFlowData(cfState) {
         name,
         reading: mfReading,
         gender: mfGender || "M",
-        skill: skillInt,
+        skill: skillVal,
         updatedAt: entryTs,
         fieldUpdatedAt: {
           reading: mfReading ? (mfReadingTs || entryTs) : 0,
@@ -5910,7 +5922,7 @@ document.getElementById("btnAddMember").onclick = () => {
   appState.memberMaster.push(name);
   if (team) appState.memberTeams[name] = team;
   if (gender) appState.memberGenders[name] = gender;
-  appState.initialRatings[name] = Math.round(rate * 10) / 10;
+  appState.initialRatings[name] = roundRating2(rate);
   touchMemberUpdatedAt(name, gender ? ["gender", "skill"] : ["skill"]);
   if (!appState.selectedAttendees.includes(name)) appState.selectedAttendees.push(name);
   document.getElementById("inpNewMemberName").value = "";
@@ -10436,17 +10448,27 @@ function stripDivisionSuffix(rawName) {
 }
 
 function parseChatParticipantList(rawText) {
-  const lines = String(rawText || "").split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const text = String(rawText || "").replace(/\r\n/g, "\n");
   const parsed = [];
   const seen = new Set();
-  for (const line of lines) {
-    if (/^[※【\[#＝=\-ー―]/.test(line)) continue;
-    let cleaned = line
-      .replace(/^[\d０-９]+[\.\．\、\,\)\）\s\-:：]+/, "")
-      .replace(/^[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳][\.\．\、\,\)\）\s\-:：]*/, "")
-      .replace(/^[\-\•\・\*\+\s]+/, "")
-      .trim();
-    if (!cleaned) continue;
+  // CourtFlow準拠: 番号付き行（1、 / 1. / 1) / 1: / 1 名前 / ①名前）のみを参加者行として抽出
+  const numLineRe = /^\s*([0-9０-９]+)\s*(?:[、.,．)）:：]\s*|\s+)(.*)$/;
+  const circledLineRe = /^\s*([①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳])\s*(?:[、.,．)）:：]\s*)?(.*)$/;
+  const timeLineRe = /^\s*[0-9０-９]{1,2}\s*[:：]\s*[0-9０-９]{2}/;
+  const metaLineRe = /^\s*[0-9０-９]+\s*(?:月|日|年|コート|面|元|時|分|名|人|時間)/;
+  const skipPrefixRe = /^(?:コート|先着|時間|会費|場所|日時|注意|備考|集合|参加費|定員|締切|キャンセル|http)/i;
+
+  for (const rawLine of text.split("\n")) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    if (/^[※【\[#＝=\-ー―＊\*・●◆■◇▼▽▲△]/.test(line)) continue;
+    if (timeLineRe.test(line) || metaLineRe.test(line)) continue;
+
+    const m = numLineRe.exec(line) || circledLineRe.exec(line);
+    if (!m) continue;
+
+    let cleaned = String(m[2] || "").replace(/^[\s\u3000]+|[\s\u3000]+$/g, "");
+    if (!cleaned || skipPrefixRe.test(cleaned)) continue;
 
     cleaned = cleaned.replace(/\s*[（(]\s*初(?:参加)?\s*[）)]\s*/g, " ").trim();
     if (!cleaned) continue;
@@ -10465,6 +10487,7 @@ function parseChatParticipantList(rawText) {
         }
       }
       cleaned = stripDivisionSuffix(cleaned);
+      cleaned = cleaned.replace(/^[\s\u3000]+|[\s\u3000]+$/g, "");
       if (cleaned === prev) break;
     }
     const key = cleaned.toLowerCase();
