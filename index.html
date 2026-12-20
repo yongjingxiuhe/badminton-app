@@ -5305,6 +5305,18 @@ function commitEditMatch() {
   roundObj.matches.forEach(mt => { mt.p1.forEach(p => activeSet.add(p)); mt.p2.forEach(p => activeSet.add(p)); });
   roundObj.rest = cur().config.players.filter(p => !activeSet.has(p));
   if (!isCurNumberMode()) {
+    const affectedPlayers = new Set();
+    touchedCourts.forEach(tcIdx => {
+      if (isMatchValidOf(cur(), matchId(r, tcIdx))) {
+        const mt = roundObj.matches[tcIdx];
+        if (mt) [...(mt.p1 || []), ...(mt.p2 || [])].forEach(p => affectedPlayers.add(p));
+        if (tcIdx === cIdx) [...oldP1, ...oldP2].forEach(p => affectedPlayers.add(p));
+      }
+    });
+    if (affectedPlayers.size > 0) {
+      const nowTs = Date.now();
+      affectedPlayers.forEach(p => touchMemberUpdatedAt(p, ["skill"], nowTs));
+    }
     refreshRatingsCache();
     touchedCourts.forEach(tcIdx => {
       const mt = roundObj.matches[tcIdx];
@@ -5869,11 +5881,13 @@ function clampSkill10(val) {
 function extractCfMemberTs(m, field) {
   if (!m || typeof m !== "object") return 0;
   const fMap = (m.fieldUpdatedAt && typeof m.fieldUpdatedAt === "object") ? m.fieldUpdatedAt : null;
-  if (field && fMap && fMap[field] !== undefined) {
-    const t = parseTimestampMs(fMap[field]);
-    if (t > 0) return t;
+  if (field && field !== "updatedAt" && fMap) {
+    if (Object.prototype.hasOwnProperty.call(fMap, field)) {
+      return parseTimestampMs(fMap[field]);
+    }
+    if (Object.keys(fMap).length > 0) return 0;
   }
-  if (field && m[field + "UpdatedAt"] !== undefined) {
+  if (field && field !== "updatedAt" && m[field + "UpdatedAt"] !== undefined) {
     const t = parseTimestampMs(m[field + "UpdatedAt"]);
     if (t > 0) return t;
   }
@@ -10193,7 +10207,17 @@ document.getElementById("inpRestoreFile").onchange = (e) => {
   r.readAsText(file);
 };
 document.getElementById("btnResetScores").onclick = () => {
-  if (confirm("現在表示中のスコアをすべて削除しますか？")) { pushUndo("スコア全リセット"); cur().scores = {}; saveState(); renderAll(); showToast("スコアをリセットしました"); }
+  if (confirm("現在表示中のスコアをすべて削除しますか？")) {
+    pushUndo("スコア全リセット");
+    if (!isCurNumberMode()) {
+      const nowTs = Date.now();
+      (cur().config && cur().config.players || []).forEach(p => touchMemberUpdatedAt(p, ["skill"], nowTs));
+    }
+    cur().scores = {};
+    saveState();
+    renderAll();
+    showToast("スコアをリセットしました");
+  }
 };
 
 document.querySelectorAll(".tab-btn").forEach(btn => {
@@ -10696,9 +10720,11 @@ function fillDummyScoresForTest() {
   const deuceRule = getCurDeuceRule();
   const deuceCap = getCurDeuceCap();
   if (!cur().scores || typeof cur().scores !== "object") cur().scores = {};
+  const dummyTs = Date.now();
   (cur().schedule || []).forEach(item => {
     (item.matches || []).forEach((_, idx) => {
       cur().scores[matchId(item.r, idx)] = generateDummyMatchScore(pts, deuceRule, deuceCap);
+      touchMatchPlayersSkillAt(item.r, idx, dummyTs);
     });
   });
   saveState();
@@ -12152,6 +12178,8 @@ document.getElementById("btnExecCsvImport").onclick = () => {
       appState.memberMaster.push(name);
       if (appState.initialRatings[name] === undefined) appState.initialRatings[name] = DEFAULT_RATING;
     });
+    const csvTs = Date.now();
+    (parsed.session.config.players || []).forEach(p => touchMemberUpdatedAt(p, ["skill"], csvTs));
     appState.selectedAttendees = [...parsed.session.config.players];
     appState.current = parsed.session;
     saveCurrentToHistoryInternal();
@@ -12198,11 +12226,13 @@ document.getElementById("inpMergeFile").onchange = (e) => {
           addedMembers++;
         }
       });
+      const mergeTs = Date.now();
       toAdd.forEach(s => {
         const cleaned = ensureFields({ current: deepClone(s), history: [], plannedSessions: [] }).current;
         appState.history.push(cleaned);
         (cleaned.config.players || []).forEach(p => {
           if (!appState.memberMaster.includes(p)) { appState.memberMaster.push(p); addedMembers++; }
+          touchMemberUpdatedAt(p, ["skill"], mergeTs);
         });
       });
       if (!Array.isArray(appState.plannedSessions)) appState.plannedSessions = [];
@@ -13759,6 +13789,10 @@ function deleteManualMatch(r, cIdx) {
     sess.config.rounds = sess.schedule.length;
   }
 
+  if (hasScore && !isCurNumberMode()) {
+    const delTs = Date.now();
+    [...(m.p1 || []), ...(m.p2 || [])].forEach(p => touchMemberUpdatedAt(p, ["skill"], delTs));
+  }
   saveState();
   updateUIKeepScroll();
   showToast(`第${r}R・${m.court} の試合を削除しました`);
